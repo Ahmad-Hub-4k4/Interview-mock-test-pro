@@ -1,16 +1,18 @@
-# Interview Mock Test Pro
+# CareerPulse (formerly Interview Mock Test Pro)
 
-AI-powered interview preparation application.
+AI job-readiness web app for students and job seekers in Pakistan:
+**CV vs Job Match → AI Mock Interview → Application Tracker → Progress Dashboard.**
 
-## Technologies
-- Python
-- Streamlit
-- Google Gemini AI
+| Folder | What |
+|---|---|
+| [`web/`](web) | The CareerPulse app (Next.js + Supabase + Gemini). Setup: [`web/README.md`](web/README.md) |
+| [`docs/`](docs) | PRD, database, architecture, UI/UX, roadmap, audit of the old app |
+| `app.py` | The original Streamlit prototype (kept for reference) |
 
-## Run
+## Old Streamlit app
+
+```
 pip install -r requirements.txt
 streamlit run app.py
-
-## API Key
-Set GEMINI_API_KEY as an environment secret.
-Never upload your API key to GitHub.
+```
+Set `GEMINI_API_KEY` as an environment secret. Never upload your API key to GitHub.

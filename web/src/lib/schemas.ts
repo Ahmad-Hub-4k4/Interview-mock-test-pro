@@ -1,0 +1,112 @@
+import { z } from "zod";
+import { APPLICATION_STATUSES, DIFFICULTIES, INTERVIEW_TYPES } from "@/lib/constants";
+
+// ---------- AI outputs (Gemini must return exactly these shapes) ----------
+
+const skillList = z.array(z.string().min(1).max(60)).max(40);
+
+export const MatchAiSchema = z.object({
+  cv_skills: skillList,
+  required_skills: skillList,
+  nice_to_have_skills: skillList,
+  matched_skills: skillList,
+  missing_skills: skillList,
+  summary: z.string().max(800),
+  cv_tips: z.array(z.string().max(300)).min(1).max(6),
+});
+export type MatchAi = z.infer<typeof MatchAiSchema>;
+
+// What we store in match_results.result (AI output + our own computed lists).
+export type MatchResult = MatchAi & { nice_missing: string[] };
+
+export const QuestionSetSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        question: z.string().min(10).max(600),
+        skills_tested: z.array(z.string().max(60)).max(5),
+        hint: z.string().max(300),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+export type QuestionSet = z.infer<typeof QuestionSetSchema>;
+
+const rubricScore = z.number().int().min(1).max(5);
+
+export const EvaluationSchema = z.object({
+  scores: z.object({
+    relevance: rubricScore,
+    accuracy: rubricScore,
+    structure: rubricScore,
+    depth: rubricScore,
+    communication: rubricScore,
+  }),
+  strengths: z.array(z.string().max(300)).max(4),
+  improvements: z.array(z.string().max(300)).max(4),
+  better_answer: z.string().max(2000),
+  summary: z.string().max(500),
+});
+export type Evaluation = z.infer<typeof EvaluationSchema>;
+
+// ---------- Form inputs (validated on the server) ----------
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null);
+
+export const MatchInputSchema = z.object({
+  job_title: optionalText(120),
+  company: optionalText(120),
+  job_description: z
+    .string()
+    .trim()
+    .min(100, "Paste the full job description (at least 100 characters).")
+    .max(15000, "Job description is too long (max 15,000 characters)."),
+});
+
+export const InterviewStartSchema = z.object({
+  role: z.string().trim().min(2, "Enter a job role.").max(80),
+  difficulty: z.enum(DIFFICULTIES),
+  interview_type: z.enum(INTERVIEW_TYPES),
+  match_id: z.uuid().nullable(),
+});
+
+export const AnswerSchema = z.object({
+  question_id: z.uuid(),
+  answer: z
+    .string()
+    .trim()
+    .min(20, "Write a little more (at least 20 characters).")
+    .max(5000, "Answer is too long (max 5,000 characters)."),
+});
+
+export const ApplicationSchema = z.object({
+  company: z.string().trim().min(1, "Company is required.").max(120),
+  role: z.string().trim().min(1, "Role is required.").max(120),
+  job_link: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || /^https?:\/\//i.test(v), "Link must start with http:// or https://")
+    .transform((v) => v || null),
+  status: z.enum(APPLICATION_STATUSES),
+  deadline: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Invalid date.")
+    .transform((v) => v || null),
+  notes: optionalText(2000),
+  match_id: z.uuid().nullable(),
+});
+
+export const ProfileSchema = z.object({
+  full_name: optionalText(100),
+  university: optionalText(120),
+  target_role: optionalText(80),
+  feedback_language: z.enum(["en", "roman_urdu"]),
+});
