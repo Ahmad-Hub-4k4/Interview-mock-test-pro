@@ -14,7 +14,8 @@ const CredentialsSchema = z.object({
 
 async function siteUrl() {
   const h = await headers();
-  return process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  // "||" not "??": .env.local ships with this set to an empty string.
+  return process.env.NEXT_PUBLIC_SITE_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 }
 
 // One action for both forms: hidden field "mode" is "login" or "signup".
