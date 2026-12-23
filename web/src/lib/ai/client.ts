@@ -5,7 +5,8 @@ import { AiError, toAiError } from "./errors";
 
 // Main model first, then a backup. GEMINI_MODEL in .env.local forces one model.
 const MODELS = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : ["gemini-helium", "gemini-3.5-flash-lite"];
-const TIMEOUT_MS = 45_000;
+const FIRST_TRY_MS = 15_000; // a busy model can hang, so move on to the backup soon
+const LAST_TRY_MS = 45_000;
 
 export type AiPrompt = { system: string; prompt: string };
 
@@ -18,7 +19,7 @@ export async function generateJson<T>({ system, prompt }: AiPrompt, schema: z.Zo
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new AiError("not_configured");
 
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: TIMEOUT_MS } });
+  const ai = new GoogleGenAI({ apiKey });
   let lastError = new AiError("unavailable");
 
   for (const model of MODELS) {
@@ -27,6 +28,7 @@ export async function generateJson<T>({ system, prompt }: AiPrompt, schema: z.Zo
         model,
         contents: prompt,
         config: {
+          httpOptions: { timeout: model === MODELS.at(-1) ? LAST_TRY_MS : FIRST_TRY_MS },
           systemInstruction: system,
           responseMimeType: "application/json",
           responseJsonSchema: z.toJSONSchema(schema, { io: "input" }),

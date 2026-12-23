@@ -114,7 +114,7 @@ function QuestionFeedback({ q }: { q: Question }) {
             <div>
               <h3 className="mb-1 font-semibold text-green-800">Strengths</h3>
               <ul className="list-disc space-y-1 pl-5">
-                {e.strengths.map((s, i) => (
+                {(e.strengths.length ? e.strengths : ["No clear strengths in this answer."]).map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}
               </ul>

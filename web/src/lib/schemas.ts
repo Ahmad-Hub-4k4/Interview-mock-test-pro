@@ -40,6 +40,12 @@ export const QuestionSetSchema = z.object({
 });
 export type QuestionSet = z.infer<typeof QuestionSetSchema>;
 
+// Gemini sometimes writes "None" when it has no point to make. Leave those out.
+const pointList = z
+  .array(aiText(300))
+  .max(4)
+  .transform((points) => points.filter((point) => !/^(none|n\/a|nil)?\.?$/i.test(point)));
+
 const rubricScore = z.number().int().min(1).max(5);
 
 export const EvaluationSchema = z.object({
@@ -50,8 +56,8 @@ export const EvaluationSchema = z.object({
     depth: rubricScore,
     communication: rubricScore,
   }),
-  strengths: z.array(aiText(300)).max(4),
-  improvements: z.array(aiText(300)).max(4),
+  strengths: pointList,
+  improvements: pointList,
   better_answer: aiText(2000),
   summary: aiText(500),
 });

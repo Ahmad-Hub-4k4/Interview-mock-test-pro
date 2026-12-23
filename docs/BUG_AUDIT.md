@@ -65,14 +65,18 @@ The existing unit tests use only demo data, so passing tests do not prove that t
 | 26 | Prompt tags can be closed by user text | Medium | From code |
 | 27 | No permission tests, CI or security headers | Medium | From code |
 
-**Phase 2 status (2026-12-23).** Tested on this computer only, with made-up users and a fake AI. No fix here is proven on the live project yet.
+**Phase 2 status (2026-12-23).** `0002` is running on the live project. A live test with one account, an invented CV and real Gemini passed: all pages open, and the profile, a tracker entry, one CV match and one 5-question interview were saved. Visitors who are not logged in are refused on all 7 tables.
+
+Not tested live yet: two real accounts, email signup and "Delete my data".
+
+The live test found two problems, both fixed. `gemini-helium` was overloaded (503) or did not answer, so one answer took 49 seconds. The app now moves to the backup model after 15 seconds. Gemini also returned "None" as a strength, and this is now left out. Every AI result in this test came from the backup model, so `gemini-helium` itself is not tested.
 
 A browser test of the whole app (profile, tracker, CV match, interview, delete data) passed at phone size against a local database with `0002`, two made-up users and a fake AI. It also found that repeated AI text caused React list warnings, which is fixed. It also showed that each retry after an AI failure stored the uploaded CV again. This is fixed: a new CV is saved only after the AI worked, and it is removed if the result cannot be saved.
 
 | Bugs | Status |
 |---|---|
-| 1, 13 | Bug 1 is now **confirmed on live**: with a logged-in account, every page gets `42501`. Fixed in `0002_grants_and_ownership.sql`, which is **not run on the live project** yet |
-| 4 | Models and settings updated. **Still open:** no real Gemini answer yet, because the key is empty |
+| 1, 13 | Bug 1 was confirmed on live (`42501` on every page). `0002_grants_and_ownership.sql` fixed it, **checked on the live project** with one account |
+| 4 | Fixed. Real Gemini answers were received from the backup model on 2026-12-23. **Still open:** the main model was busy, so it is not tested |
 | 5, 7, 8, 9, 10, 12, 17, 20 | Code fixed in Phase 2, tested locally only |
 | 11 | All page reads now show an error page. The storage steps in "Delete my data" are still bug 16 |
 | 26 | Risk lowered. It cannot be removed completely |

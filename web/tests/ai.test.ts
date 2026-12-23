@@ -60,6 +60,21 @@ describe("generateJson", () => {
     expect(String(network.mock.calls[0][0])).not.toBe(String(network.mock.calls[1][0]));
   });
 
+  it("does not wait long for a busy first model", async () => {
+    vi.useFakeTimers();
+    try {
+      const hang: typeof fetch = (_url, init) =>
+        new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("timeout"))));
+      network.mockImplementationOnce(hang).mockResolvedValueOnce(reply(good));
+      const answer = ask();
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(network).toHaveBeenCalledTimes(2);
+      expect(await answer).toEqual(good);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reports no internet and unusable replies differently", async () => {
     network.mockRejectedValue(new TypeError("fetch failed"));
     await expect(ask()).rejects.toMatchObject({ type: "network" });
@@ -67,6 +82,11 @@ describe("generateJson", () => {
     await expect(ask()).rejects.toMatchObject({ type: "bad_output" });
     network.mockImplementation(async () => reply({ ...good, scores: { ...good.scores, depth: 9 } }));
     await expect(ask()).rejects.toMatchObject({ type: "bad_output" });
+  });
+
+  it("drops filler points such as 'None'", async () => {
+    network.mockResolvedValueOnce(reply({ ...good, strengths: ["None", "n/a.", "None of the steps were skipped"] }));
+    expect((await ask()).strengths).toEqual(["None of the steps were skipped"]);
   });
 
   it("shortens long text instead of rejecting it", async () => {
