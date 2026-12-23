@@ -1,6 +1,6 @@
 # CareerPulse technical architecture
 
-Date: 2026-12-23. Status: **proposal, waiting for approval**. Nothing here is built yet unless it says "exists".
+Date: 2026-12-23. Status: Phase 2 code is written and tested locally. Its migration has **not** been run on the live project. Everything after Phase 2 is a proposal.
 
 It extends `CAREERPULSE_ARCHITECTURE.md` and `CAREERPULSE_DATABASE.md`. Where they differ, this file wins.
 
@@ -38,15 +38,15 @@ web/src/
   app/auth/callback/        exists
   app/auth/confirm/         email link that works on any device
   components/               ui, form, NavLinks (exist), RolePicker, Recorder
-  lib/ai/client.ts          one Gemini call, timeout, retry
-  lib/ai/errors.ts          AiError types and messages
+  lib/ai/client.ts          exists: one Gemini call, timeout, backup model
+  lib/ai/errors.ts          exists: AiError types and messages
   lib/ai/cv.ts              extract CV, compare with job
   lib/ai/interview.ts       create questions, evaluate answer
   lib/ai/chat.ts            free questions
   lib/ai/speech.ts          transcribe, speak (Phase 5)
   lib/match-score.ts        rubric and quote check
   lib/interview-score.ts    rubric
-  lib/db.ts                 "return data or throw" helper
+  lib/db.ts                 exists: "return data or throw" helper
   lib/i18n/en.ts, ur.ts     interface text
   lib/roles.ts              suggestions
 ```
@@ -54,7 +54,7 @@ web/src/
 ## 4. AI layer
 
 ```ts
-generateJson({ system, prompt, schema, file? }): Promise<T>   // throws AiError
+generateJson({ system, prompt }, schema): Promise<T>   // throws AiError. Phase 3 adds a file.
 ```
 
 **One call:** check key → call model with a timeout → parse JSON → validate with Zod → return.
@@ -63,8 +63,8 @@ generateJson({ system, prompt, schema, file? }): Promise<T>   // throws AiError
 |---|---|---|
 | `not_configured`, `invalid_key` | No | "AI is not set up correctly." The server log has the reason |
 | `rate_limited` | No | "Too many requests right now. Try again in a few minutes." |
-| `network`, `unavailable`, timeout | Once, then the backup model | "The AI service could not be reached. Your work is saved." |
-| `bad_output` | Once | "The AI reply was not usable. Please try again." |
+| `network`, `unavailable`, timeout | Once, with the backup model | "The AI service could not be reached. Please try again in a minute." |
+| `bad_output` | Once, with the backup model | "The AI reply was not usable. Please try again." |
 
 - **Models:** a main and a backup model in one constant. Start with `gemini-helium` and `gemini-3.5-flash-lite`. The benchmark decides the final choice.
 - **Replaceable:** only `lib/ai/client.ts` and `speech.ts` import Google's SDK.
@@ -128,7 +128,7 @@ All are new files. `0001` is never edited or run again.
 
 | File | Phase | Change |
 |---|---|---|
-| `0002_grants_and_ownership.sql` | 2 | Grants, remove `anon` access, foreign keys that include `user_id`, new `attempt` usage kind |
+| `0002_grants_and_ownership.sql` | 2 | Grants, remove `anon` access, foreign keys that include `user_id`, new `start_attempt` and `answer_attempt` usage kinds |
 | `0003_cv_review.sql` | 3 | `cv_documents.parsed`, `reviewed_at`; `saved_roles` table |
 | `0004_interview.sql` | 4 | Level, category, language and mode on sessions; answer library and follow-up columns on questions; `chat_threads` and `chat_messages`; `ur` as a language |
 | `0005_tracker_profile.sql` | 6 | New statuses ("saved" becomes "interested"), `job_description`, `applied_on`; profile details |
@@ -152,6 +152,8 @@ Every new table gets grants, RLS with own-row policies, an index, and a permissi
 Account deletion needs a Supabase **secret key** on the server. It bypasses RLS, so it is used in one file only and always with the ID of the logged-in user.
 
 ## 11. Phase plan
+
+The target users are students in Pakistan only. `PRODUCT_REQUIREMENTS.md`, section 15, shows what that changes in each phase.
 
 Before each phase I will send the exact file list. After each phase I will report the test results, changed files and remaining problems. Each phase is a separate commit group that can be reviewed.
 

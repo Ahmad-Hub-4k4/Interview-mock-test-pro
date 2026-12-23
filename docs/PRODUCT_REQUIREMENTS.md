@@ -1,6 +1,6 @@
 # CareerPulse product requirements
 
-Date: 2026-12-23. Status: **waiting for Ahmad's approval**.
+Date: 2026-12-23. Status: Phase 2 approved by Ahmad on 2026-12-23. Later phases still need approval.
 
 This replaces the scope in `CAREERPULSE_PRD.md`, which excluded voice and chat. Design and pricing notes in the older documents still apply where they do not conflict.
 
@@ -12,7 +12,7 @@ CareerPulse helps a job seeker follow one path:
 
 Navigation stays: Dashboard, CV Match, Interview, Tracker, Profile, Log out. No other modules.
 
-**Users:** students, fresh graduates and early-career job seekers in Pakistan, aged 18 or over. That they need this product is an **assumption** until real users confirm it.
+**Users:** students in Pakistan, aged 18 or over. Nobody else is a target for now. Decided by Ahmad on 2026-12-23. That they need this product is an **assumption** until real users confirm it.
 
 ## 2. Rules for every feature
 
@@ -169,7 +169,24 @@ After reviewing a CV, the user can copy details to the profile with one button. 
 
 Payments, job scraping, automatic applications, employer accounts, video analysis, emotion detection, a mobile app and realtime voice.
 
-## 15. Decisions needed from Ahmad
+## 15. Pakistani students: what this changes
+
+[Perch](https://github.com/huzaifa-ahmed894/perch-career-copilot) is the closest local product. Its README says it offers job fit with a scam check, live voice interviews in English, Urdu and Roman Urdu, and a scorecard. **These are its own claims. I have not tested them.** We build our own design, text and questions, and copy nothing.
+
+| Perch says it has | Our answer inside the existing pages | Phase |
+|---|---|---|
+| Skill-match score and gaps | Every matched skill has a quote from the CV that our code checks, and each score part is shown | 3 |
+| CV upload or manual details | The student reviews and corrects what was read. University projects and internships count, because many students have no job experience | 3 |
+| Scorecard and stronger answers | Short feedback after each question, one useful follow-up, and an answer library to practise from | 4 |
+| Voice in English, Urdu and Roman Urdu | English voice first. Urdu only if it passes our test, because Gemini's speech models do not list Urdu | 5 |
+| Not in its README | Application tracker, and progress over time that links CV gaps to interview practice | 6 |
+| Not in its README | A published quality report with measured results | 3 and 4 |
+
+"Better than Perch" is a goal, not a fact. We can say it only after comparing both with real students.
+
+A job scam check is not planned, because it would be a new feature outside the agreed scope. Ahmad can decide later.
+
+## 16. Decisions needed from Ahmad
 
 | Decision | My recommendation | Needed before |
 |---|---|---|

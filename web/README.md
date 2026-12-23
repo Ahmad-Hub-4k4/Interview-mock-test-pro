@@ -14,13 +14,13 @@ cp .env.example .env.local     # then fill in the values (step 2)
 npm run dev                    # open http://localhost:3000
 ```
 
-Without `GEMINI_API_KEY` the app runs in **demo mode**: AI results are simple placeholders, so you can click through everything for free.
+Without `GEMINI_API_KEY` the app opens, but CV Match and Interview show an "AI is not set up" error. The app never shows made-up results.
 Without the Supabase values the landing page works, but login does not.
 
 ## 2. Set up Supabase (one time, about 10 minutes)
 
 1. Create a free project at https://supabase.com (region: closest to Pakistan, e.g. Mumbai or Singapore).
-2. **SQL Editor** → paste all of `supabase/migrations/0001_init.sql` → **Run**. This creates the tables, RLS policies and the private `cvs` bucket.
+2. **SQL Editor** → paste all of `supabase/migrations/0001_init.sql` → **Run**. This creates the tables, RLS policies and the private `cvs` bucket. Then do the same with `0002_grants_and_ownership.sql`, which lets logged-in users use the tables. Run each file only once.
 3. **Project Settings → API** (or the **Connect** button): copy the Project URL and the **publishable** key into `.env.local`:
    ```
    NEXT_PUBLIC_SUPABASE_URL=...
@@ -35,7 +35,7 @@ Without the Supabase values the landing page works, but login does not.
 
 1. Get a key at https://aistudio.google.com/apikey.
 2. Put it in `.env.local` as `GEMINI_API_KEY=...` (no `NEXT_PUBLIC_` prefix, so it stays on the server).
-3. If you see "The AI service is busy" every time, the model names may have changed. Set `GEMINI_MODEL=<a current Flash model name>`.
+3. If you always see "The AI service could not be reached", check the terminal. If it says `unavailable`, the model names may have changed: set `GEMINI_MODEL=<a current model name>`.
 
 ## 4. Deploy to Vercel
 
@@ -51,11 +51,11 @@ Without the Supabase values the landing page works, but login does not.
 | `npm run build` / `npm start` | Production build / run it |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates route types, then TypeScript check |
-| `npm test` | Unit tests (Vitest) |
+| `npm test` | Unit tests and the two-user permission test (Vitest). They use fake AI and a local database, never your live project |
 
 ## Local Supabase (optional, needs Docker)
 
-`npx supabase start` runs Supabase on your computer and applies the migration automatically.
+`npx supabase start` runs Supabase on your computer and applies the migrations automatically.
 It prints a local URL and publishable key to put in `.env.local`. `npx supabase stop` stops it.
 
 ## Admin

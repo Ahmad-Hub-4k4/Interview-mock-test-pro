@@ -1,6 +1,6 @@
 # CareerPulse Database (Supabase Postgres)
 
-The real SQL is in [`web/supabase/migrations/0001_init.sql`](../web/supabase/migrations/0001_init.sql). This page explains it.
+The real SQL is in [`web/supabase/migrations/`](../web/supabase/migrations). Run each file once, in order. This page explains it.
 
 ## Tables
 
@@ -12,7 +12,7 @@ auth.users (Supabase)
   ├── interview_sessions  1:n   one 5-question interview  ◄── match_id ──┤
   │     └── interview_questions 1:n  question, answer, rubric evaluation │
   ├── applications        1:n   tracked jobs              ◄── match_id ──┘
-  └── ai_usage            1:n   one row per AI call (limits + rate limit)
+  └── ai_usage            1:n   attempts and successful AI calls (limits)
 ```
 
 | Table | Key columns | Notes |
@@ -23,11 +23,15 @@ auth.users (Supabase)
 | `interview_sessions` | `match_id` (optional), `role`, `difficulty`, `interview_type`, `status`, `overall_score` | `overall_score` = average of answered question scores. |
 | `interview_questions` | `session_id`, `position` 1-10, `question`, `skills_tested[]`, `hint`, `answer`, `evaluation` jsonb, `score` 0-100 | Unique `(session_id, position)`. |
 | `applications` | `company`, `role`, `job_link`, `status`, `deadline`, `notes`, `match_id` | Status: saved, applied, interview, offer, rejected. |
-| `ai_usage` | `kind` (`cv_match`, `interview_start`, `interview_eval`), `created_at` | Counted for monthly limits and the 10-per-10-minutes burst limit. |
+| `ai_usage` | `kind`, `created_at` | `cv_match` and `interview_start` count towards the monthly limit and are added after success. `start_attempt` and `answer_attempt` count towards the 10-minute limits. `interview_eval` is only in old rows. |
 
 Every table has `user_id default auth.uid()`, so the server never has to trust a user id sent from the browser.
 
-## Row Level Security (RLS)
+Links between tables use `(id, user_id)` together, so a row can only link to a row of the same user (`0002`).
+
+## Grants and Row Level Security (RLS)
+
+Postgres checks two things. A **grant** says whether a role may use a table at all. **RLS** then decides which rows. `0002` gives logged-in users only the access the app needs, and visitors none.
 
 RLS is **on for every table**. The rule is the same everywhere:
 

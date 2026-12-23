@@ -50,7 +50,7 @@ Plus: email/Google login, profile, free vs paid limits, delete-my-data.
 4. Land on Dashboard with an empty state: "Start with a CV match".
 
 ### J2. CV vs Job Match (core journey)
-1. Go to **CV Match**, upload CV (PDF or DOCX, max 5 MB) **or** reuse a CV uploaded before.
+1. Go to **CV Match**, upload CV (PDF or DOCX, max 4 MB) **or** reuse a CV uploaded before.
 2. Paste job description, add job title and company (optional).
 3. Click **Analyze**. Loading state shows.
 4. Result page: match score (0-100), matched skills, missing skills, nice-to-have gaps, 3-6 CV improvement tips, short summary.
@@ -80,7 +80,7 @@ Plus: email/Google login, profile, free vs paid limits, delete-my-data.
 ## 6. Feature specs
 
 ### 6.1 CV vs Job Match
-- Input: CV file (PDF/DOCX, ≤ 5 MB, text extracted on the server) + job description (100-15,000 characters).
+- Input: CV file (PDF/DOCX, ≤ 4 MB, text extracted on the server) + job description (100-15,000 characters).
 - AI output (JSON, validated): `cv_skills`, `required_skills`, `nice_to_have_skills`, `matched_skills`, `missing_skills`, `summary`, `cv_tips[]`.
 - Score is **computed in code** from the skill lists (see Architecture §5), not trusted from the model.
 - Scanned image-only PDFs: show "We couldn't read text from this PDF. Upload a text PDF or DOCX."
@@ -110,7 +110,7 @@ Payments are **not built in the MVP**. The `plan` column exists so limits work; 
 | Dashboard, history, delete data | Yes | Yes |
 | Roman Urdu feedback | Yes | Yes |
 
-Burst limit for everyone: **10 AI calls per 10 minutes** per user (protects the Gemini bill).
+Burst limit for everyone: **10 starts and 20 answers per 10 minutes** per user (protects the Gemini bill).
 
 ## 8. Success metrics (to measure after launch, no targets claimed yet)
 

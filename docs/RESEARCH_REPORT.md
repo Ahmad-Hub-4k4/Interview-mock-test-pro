@@ -32,7 +32,7 @@ Vendor pages describe their own products. I did not sign up for or test the comp
 | [Jobscan](https://jobscansupport.frontkb.com/en/articles/11537409) | Hard skills, education, title, soft skills, keywords | Separate the categories |
 | [Teal tracker](https://help.tealhq.com/en/articles/14435727-how-to-track-your-job-applications) | Job application tracking | Simple statuses |
 
-**What this means for "nobody has done it".** Mock interviews, CV matching and tracking all exist already. [Perch](https://github.com/huzaifa-ahmed894/perch-career-copilot) is a similar local project. The pages I read did not mention Urdu, but I did not check every product, so we should not claim to be the first. A possible difference is the combination: verified CV evidence, English and Urdu, entry-level Pakistani users, and one connected workflow. **[Assumption]** That users want this combination is not proven.
+**What this means for "nobody has done it".** Mock interviews, CV matching and tracking all exist already. [Perch](https://github.com/huzaifa-ahmed894/perch-career-copilot) is a similar local project whose README claims voice interviews in English, Urdu and Roman Urdu (not tested by me). The other product pages I read did not mention Urdu, but I did not check every product, so we should not claim to be the first. A possible difference is the combination: verified CV evidence, English and Urdu, entry-level Pakistani users, and one connected workflow. **[Assumption]** That users want this combination is not proven.
 
 ## 4. CV parsing and ATS
 
