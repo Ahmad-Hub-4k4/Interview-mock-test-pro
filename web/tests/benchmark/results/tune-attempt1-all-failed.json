@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-23T18:25:06.929Z",
+  "labelsHash": "c989009a5d75cac73b9ddbc2b571867841c871e32229a9b552724e7dc235a95d",
+  "codeHash": "eb8465fa3f9084552655e8692c96bfb07973b2c8ff9b0818e957158148218a74",
+  "metrics": {
+    "cases": 0,
+    "failed": [
+      1,
+      3,
+      4,
+      6,
+      7,
+      9,
+      10,
+      12,
+      14,
+      15,
+      17,
+      19
+    ],
+    "precision": null,
+    "recall": null,
+    "falseMatches": [],
+    "falseMatchRate": null,
+    "exactStatus": null,
+    "requirementRecall": null,
+    "requirementPrecision": null,
+    "extra": [],
+    "wrong": [],
+    "rejected": [],
+    "scores": [],
+    "averageError": null,
+    "largestError": null
+  },
+  "ratings": {
+    "pairs": 0,
+    "agreement": null,
+    "wrong": []
+  },
+  "weights": {},
+  "runs": [
+    {
+      "id": 1,
+      "run": 1,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 27,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 1,
+      "run": 2,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 33,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 1,
+      "run": 3,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 32,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 3,
+      "run": 1,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 27,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 4,
+      "run": 1,
+      "models": [],
+      "seconds": 16,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 6,
+      "run": 1,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 28,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 6,
+      "run": 2,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 16,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 6,
+      "run": 3,
+      "models": [
+        "gemini-helium"
+      ],
+      "seconds": 13,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 7,
+      "run": 1,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 43,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 9,
+      "run": 1,
+      "models": [],
+      "seconds": 17,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 10,
+      "run": 1,
+      "models": [
+        "gemini-helium"
+      ],
+      "seconds": 30,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 12,
+      "run": 1,
+      "models": [],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 12,
+      "run": 2,
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "seconds": 26,
+      "error": "The AI service could not be reached. Please try again in a minute."
+    },
+    {
+      "id": 12,
+      "run": 3,
+      "models": [],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 14,
+      "run": 1,
+      "models": [],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 15,
+      "run": 1,
+      "models": [],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 17,
+      "run": 1,
+      "models": [],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 19,
+      "run": 1,
+      "models": [],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    }
+  ]
+}

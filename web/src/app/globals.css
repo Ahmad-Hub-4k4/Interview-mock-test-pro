@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* CareerPulse default theme: "Navy Professional" (Option A in docs/CAREERPULSE_UI_UX.md).
+   To try another option, change only these colour values. */
+@theme {
+  --color-brand: #17213d;        /* navy: headings, primary buttons */
+  --color-brand-soft: #edf2ff;   /* light blue backgrounds */
+  --color-accent: #2155e8;       /* links, focus, highlights (from app.py) */
+  --color-page: #f4f6fc;         /* page background (from app.py) */
+  --color-line: #e3e9f5;         /* borders (from app.py) */
+  --color-muted: #71809b;        /* secondary text (from app.py) */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-brand);
+}
+
+/* Reusable form field style */
+@utility field {
+  width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  background: white;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.95rem;
+  &:focus {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+}
