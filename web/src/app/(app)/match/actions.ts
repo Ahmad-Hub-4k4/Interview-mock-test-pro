@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { generateJson, isAiConfigured } from "@/lib/ai/client";
 import { AI_MESSAGES, aiErrorMessage } from "@/lib/ai/errors";
-import { requireUser } from "@/lib/auth";
+import { requireUser, type AppSupabase } from "@/lib/auth";
 import { MAX_CV_BYTES, MAX_CV_MB } from "@/lib/constants";
 import { cvFileType, extractCvText } from "@/lib/cv-text";
 import { DB_ERROR } from "@/lib/db";
@@ -17,13 +17,35 @@ import { computeMatch } from "@/lib/scoring";
 export async function analyzeMatch(_prev: FormState, formData: FormData): Promise<FormState> {
   const error = await runMatch(formData);
   const text = (name: string) => String(formData.get(name) ?? "");
+  // The browser clears the file box, so a quick retry could use an older saved CV by mistake.
+  const file = formData.get("cv_file");
+  const hadFile = file instanceof File && file.size > 0;
   return {
-    error,
+    error: hadFile ? `${error} Choose your CV file again before you retry.` : error,
     values: { job_title: text("job_title"), company: text("company"), job_description: text("job_description") },
   };
 }
 
-// Steps: validate -> check limits -> get CV text (new upload or saved CV) -> AI -> compute score -> save.
+// Saves a new CV: the file, then its row. Returns null if it fails, and leaves nothing behind.
+async function saveCv(supabase: AppSupabase, userId: string, file: File, text: string) {
+  const path = `${userId}/${crypto.randomUUID()}.${cvFileType(file)}`;
+  const upload = await supabase.storage.from("cvs").upload(path, file, { contentType: file.type });
+  if (upload.error) return null;
+
+  const { data, error } = await supabase
+    .from("cv_documents")
+    .insert({ file_path: path, file_name: file.name.slice(0, 200), extracted_text: text })
+    .select("id")
+    .single();
+  if (error || !data) {
+    await supabase.storage.from("cvs").remove([path]);
+    return null;
+  }
+  return { id: data.id as string, path };
+}
+
+// Steps: validate -> check limits -> get CV text (new file or saved CV) -> AI -> compute score -> save.
+// A new CV is saved only after the AI worked, so a failed try leaves no extra copy.
 // Returns an error message, or opens the result page.
 async function runMatch(formData: FormData): Promise<string> {
   const { supabase, user } = await requireUser();
@@ -46,34 +68,22 @@ async function runMatch(formData: FormData): Promise<string> {
   // 1. CV text: from a new file, or from a CV saved earlier.
   const file = formData.get("cv_file");
   const savedCvId = String(formData.get("saved_cv_id") ?? "");
-  let cvId: string;
+  const newFile = file instanceof File && file.size > 0 ? file : null;
+  let cvId = "";
   let cvText: string;
 
-  if (file instanceof File && file.size > 0) {
-    const type = cvFileType(file);
-    if (!type) return "Upload a PDF or DOCX file.";
-    if (file.size > MAX_CV_BYTES) return `File is too large (max ${MAX_CV_MB} MB).`;
+  if (newFile) {
+    if (!cvFileType(newFile)) return "Upload a PDF or DOCX file.";
+    if (newFile.size > MAX_CV_BYTES) return `File is too large (max ${MAX_CV_MB} MB).`;
 
     try {
-      cvText = await extractCvText(file);
+      cvText = await extractCvText(newFile);
     } catch {
       return "We could not read this file. Try another PDF or a DOCX.";
     }
     if (cvText.length < 100) {
       return "We couldn't read text from this CV. If it is a scanned image, upload a text PDF or DOCX.";
     }
-
-    const path = `${user.id}/${crypto.randomUUID()}.${type}`;
-    const upload = await supabase.storage.from("cvs").upload(path, file, { contentType: file.type });
-    if (upload.error) return "Could not save your CV. Please try again.";
-
-    const { data: cv, error } = await supabase
-      .from("cv_documents")
-      .insert({ file_path: path, file_name: file.name.slice(0, 200), extracted_text: cvText })
-      .select("id")
-      .single();
-    if (error || !cv) return "Could not save your CV. Please try again.";
-    cvId = cv.id;
   } else if (savedCvId) {
     const { data: cv, error } = await supabase
       .from("cv_documents")
@@ -109,13 +119,23 @@ async function runMatch(formData: FormData): Promise<string> {
     nice_missing: computed.niceMissing,
   };
 
-  // 3. Save and open the result page.
+  // 3. Save the new CV and the result, then open the result page.
+  const newCv = newFile ? await saveCv(supabase, user.id, newFile, cvText) : null;
+  if (newFile && !newCv) return "Could not save your CV. Please try again.";
+  if (newCv) cvId = newCv.id;
+
   const { data: match, error } = await supabase
     .from("match_results")
     .insert({ ...input.data, cv_id: cvId, score: computed.score, result })
     .select("id")
     .single();
-  if (error || !match) return "Could not save the result. Please try again.";
+  if (error || !match) {
+    if (newCv) {
+      await supabase.storage.from("cvs").remove([newCv.path]);
+      await supabase.from("cv_documents").delete().eq("id", newCv.id);
+    }
+    return "Could not save the result. Please try again.";
+  }
   await recordSuccess(supabase, "cv_match");
 
   redirect(`/match/${match.id}`);

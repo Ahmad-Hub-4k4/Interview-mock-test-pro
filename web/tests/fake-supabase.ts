@@ -4,6 +4,7 @@ type Result = { data: unknown; error: { code: string } | null; count: number };
 
 export function fakeSupabase(tables: Record<string, Row[]>) {
   const failing = new Set<string>(); // for example "insert interview_questions"
+  const files = new Set<string>(); // paths of the stored files
 
   function from(table: string) {
     const rows = (tables[table] ??= []);
@@ -52,5 +53,19 @@ export function fakeSupabase(tables: Record<string, Row[]>) {
     return query;
   }
 
-  return { client: { from }, tables, failing };
+  const storage = {
+    from: () => ({
+      upload: async (path: string) => {
+        if (failing.has("upload")) return { error: { message: "TEST" } };
+        files.add(path);
+        return { error: null };
+      },
+      remove: async (paths: string[]) => {
+        paths.forEach((path) => files.delete(path));
+        return { error: null };
+      },
+    }),
+  };
+
+  return { client: { from, storage }, tables, files, failing };
 }

@@ -67,7 +67,7 @@ The existing unit tests use only demo data, so passing tests do not prove that t
 
 **Phase 2 status (2026-12-23).** Tested on this computer only, with made-up users and a fake AI. No fix here is proven on the live project yet.
 
-A browser test of the whole app (profile, tracker, CV match, interview, delete data) passed at phone size against a local database with `0002`, two made-up users and a fake AI. It also found that repeated AI text caused React list warnings, which is fixed. Still open from bug 14: each retry after an AI failure stores the uploaded CV again.
+A browser test of the whole app (profile, tracker, CV match, interview, delete data) passed at phone size against a local database with `0002`, two made-up users and a fake AI. It also found that repeated AI text caused React list warnings, which is fixed. It also showed that each retry after an AI failure stored the uploaded CV again. This is fixed: a new CV is saved only after the AI worked, and it is removed if the result cannot be saved.
 
 | Bugs | Status |
 |---|---|
@@ -207,7 +207,7 @@ grant select, insert on public.ai_usage to authenticated;
 
 - **Problem:** A web page renamed `fake.pdf` is accepted as a PDF. A very large or specially built file could slow the server.
 - **Root cause:** `cvFileType` accepts the name **or** the declared type and never looks at the content (`src/lib/cv-text.ts:7-12`). There is no page or unzip limit. [Mammoth's own notes](https://github.com/mwilliamson/mammoth.js#security) advise care with untrusted files.
-- **Also:** if saving the CV row fails, the uploaded file stays in storage, and each retry stores another copy (`match/actions.ts:49-59`).
+- **Also (fixed in Phase 2):** if saving the CV row failed, the uploaded file stayed in storage, and each retry stored another copy.
 - **Affected files:** `src/lib/cv-text.ts`, `match/actions.ts:35-59`
 - **Proposed fix:** check the first bytes (`%PDF-` or a ZIP that contains `word/document.xml`), limit pages and unzipped size, set the content type ourselves, and delete the file if the row fails.
 - **Verification:** unit tests with a renamed file, an empty file, an oversized file and a password-protected PDF.

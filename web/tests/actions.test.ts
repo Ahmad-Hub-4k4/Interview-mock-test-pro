@@ -1,4 +1,5 @@
 // Tests the match and interview actions with a fake database and a fake AI.
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { startInterview, submitAnswer } from "@/app/(app)/interview/actions";
 import { analyzeMatch } from "@/app/(app)/match/actions";
@@ -30,6 +31,11 @@ function form(values: Record<string, string>) {
   return data;
 }
 const match = () => analyzeMatch(null, form({ saved_cv_id: CV_ID, job_title: "Dev", job_description: JOB }));
+const matchWithFile = () => {
+  const data = form({ job_title: "Dev", job_description: JOB });
+  data.set("cv_file", new File([readFileSync("tests/fixtures/sample-cv.pdf")], "cv.pdf", { type: "application/pdf" }));
+  return analyzeMatch(null, data);
+};
 const start = () => startInterview(null, form({ role: "Web Developer", difficulty: "Beginner", interview_type: "Technical" }));
 const answer = () => submitAnswer(null, form({ question_id: Q_ID, answer: ANSWER }));
 const usage = () => (db.tables.ai_usage ?? []).map((row) => row.kind);
@@ -75,6 +81,32 @@ describe("CV match", () => {
     db.failing.add("select ai_usage");
     expect((await match())?.error).toMatch(/database/);
     expect(generateJson).not.toHaveBeenCalled();
+  });
+});
+
+describe("CV match with a new file", () => {
+  const cvCount = () => db.tables.cv_documents.length - 1; // 1 is from the setup
+
+  it("saves the CV once when it works", async () => {
+    vi.mocked(generateJson).mockResolvedValue(mockMatch("React SQL", JOB));
+    await expect(matchWithFile()).rejects.toThrow(/REDIRECT/);
+    expect([cvCount(), db.files.size]).toEqual([1, 1]);
+    expect(db.tables.match_results[0].cv_id).toBe(db.tables.cv_documents[1].id);
+  });
+
+  it("saves no CV when the AI fails, also after a retry", async () => {
+    vi.mocked(generateJson).mockRejectedValue(new AiError("unavailable"));
+    await matchWithFile();
+    expect((await matchWithFile())?.error).toMatch(/Choose your CV file again/);
+    expect([cvCount(), db.files.size]).toEqual([0, 0]);
+  });
+
+  it.each(["upload", "insert cv_documents", "insert match_results"])("leaves no CV behind when '%s' fails", async (step) => {
+    vi.mocked(generateJson).mockResolvedValue(mockMatch("React SQL", JOB));
+    db.failing.add(step);
+    expect((await matchWithFile())?.error).toMatch(/Could not save/);
+    expect([cvCount(), db.files.size]).toEqual([0, 0]);
+    expect(usage()).toEqual(["start_attempt"]);
   });
 });
 
