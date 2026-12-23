@@ -67,7 +67,9 @@ The existing unit tests use only demo data, so passing tests do not prove that t
 
 **Phase 2 status (2026-12-23).** `0002` is running on the live project. A live test with one account, an invented CV and real Gemini passed: all pages open, and the profile, a tracker entry, one CV match and one 5-question interview were saved. Visitors who are not logged in are refused on all 7 tables.
 
-Not tested live yet: two real accounts, email signup and "Delete my data".
+Ahmad then checked two things on the live app: a second account does not show the first account's data, and "Delete my data" works. These are manual checks by the owner. Whether the CV files also leave storage was not checked (bug 16).
+
+Not tested live yet: email signup.
 
 The live test found two problems, both fixed. `gemini-helium` was overloaded (503) or did not answer, so one answer took 49 seconds. The app now moves to the backup model after 15 seconds. Gemini also returned "None" as a strength, and this is now left out. Every AI result in this test came from the backup model, so `gemini-helium` itself is not tested.
 
