@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mockEvaluation, mockMatch, mockQuestions } from "@/lib/mock-ai";
+import { mockEvaluation, mockMatch, mockQuestions } from "./mock-ai";
 import { ApplicationSchema, EvaluationSchema, MatchAiSchema, QuestionSetSchema } from "@/lib/schemas";
 import { suggestNextActions } from "@/lib/suggestions";
 

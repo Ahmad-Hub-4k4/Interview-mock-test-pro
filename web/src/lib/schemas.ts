@@ -3,7 +3,14 @@ import { APPLICATION_STATUSES, DIFFICULTIES, INTERVIEW_TYPES } from "@/lib/const
 
 // ---------- AI outputs (Gemini must return exactly these shapes) ----------
 
-const skillList = z.array(z.string().min(1).max(60)).max(40);
+// Gemini ignores maximum lengths, so we ask for a length and cut longer text instead of rejecting it.
+const aiText = (max: number) =>
+  z
+    .string()
+    .describe(`At most ${max} characters.`)
+    .transform((v) => v.trim().slice(0, max));
+
+const skillList = z.array(aiText(60)).max(40);
 
 export const MatchAiSchema = z.object({
   cv_skills: skillList,
@@ -11,8 +18,8 @@ export const MatchAiSchema = z.object({
   nice_to_have_skills: skillList,
   matched_skills: skillList,
   missing_skills: skillList,
-  summary: z.string().max(800),
-  cv_tips: z.array(z.string().max(300)).min(1).max(6),
+  summary: aiText(800),
+  cv_tips: z.array(aiText(300)).min(1).max(6),
 });
 export type MatchAi = z.infer<typeof MatchAiSchema>;
 
@@ -23,9 +30,9 @@ export const QuestionSetSchema = z.object({
   questions: z
     .array(
       z.object({
-        question: z.string().min(10).max(600),
-        skills_tested: z.array(z.string().max(60)).max(5),
-        hint: z.string().max(300),
+        question: z.string().min(10).transform((v) => v.slice(0, 600)),
+        skills_tested: z.array(aiText(60)).max(5),
+        hint: aiText(300),
       }),
     )
     .min(1)
@@ -43,10 +50,10 @@ export const EvaluationSchema = z.object({
     depth: rubricScore,
     communication: rubricScore,
   }),
-  strengths: z.array(z.string().max(300)).max(4),
-  improvements: z.array(z.string().max(300)).max(4),
-  better_answer: z.string().max(2000),
-  summary: z.string().max(500),
+  strengths: z.array(aiText(300)).max(4),
+  improvements: z.array(aiText(300)).max(4),
+  better_answer: aiText(2000),
+  summary: aiText(500),
 });
 export type Evaluation = z.infer<typeof EvaluationSchema>;
 

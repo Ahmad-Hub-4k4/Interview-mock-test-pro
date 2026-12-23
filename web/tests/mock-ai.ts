@@ -1,5 +1,4 @@
-// Fake AI answers used only when GEMINI_API_KEY is not set,
-// so the whole app can be clicked through locally without an API key.
+// Made-up AI answers for automated tests only. The app itself never imports this file.
 import type { Evaluation, MatchAi, QuestionSet } from "@/lib/schemas";
 
 const KNOWN_SKILLS = [
@@ -23,8 +22,8 @@ export function mockMatch(cvText: string, jobDescription: string): MatchAi {
     nice_to_have_skills: [],
     matched_skills: required.filter((s) => cv.includes(s)),
     missing_skills: required.filter((s) => !cv.includes(s)),
-    summary: "Demo mode: this result uses simple keyword matching because no Gemini API key is set.",
-    cv_tips: ["Add a GEMINI_API_KEY to get real AI feedback.", "List your projects with the tools you used."],
+    summary: "Test data: simple keyword matching.",
+    cv_tips: ["Test tip.", "List your projects with the tools you used."],
   };
 }
 
@@ -33,7 +32,7 @@ export function mockQuestions(role: string, count: number, focusSkills: string[]
     questions: Array.from({ length: count }, (_, i) => {
       const skill = focusSkills[i % (focusSkills.length || 1)] ?? role;
       return {
-        question: `(Demo) Question ${i + 1}: Tell me about a time you used ${skill} as a ${role}.`,
+        question: `(Test) Question ${i + 1}: Tell me about a time you used ${skill} as a ${role}.`,
         skills_tested: [skill],
         hint: "Use a real example: situation, what you did, and the result.",
       };
@@ -46,8 +45,8 @@ export function mockEvaluation(answer: string): Evaluation {
   return {
     scores: { relevance: points, accuracy: points, structure: points, depth: points, communication: points },
     strengths: ["You answered the question."],
-    improvements: ["Demo mode: add a GEMINI_API_KEY for a real evaluation."],
+    improvements: ["Test improvement."],
     better_answer: "A strong answer explains the situation, your action and the measurable result.",
-    summary: "Demo score based on answer length only.",
+    summary: "Test score based on answer length only.",
   };
 }

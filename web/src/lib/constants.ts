@@ -10,7 +10,7 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export type Plan = "free" | "pro";
 export type LimitedKind = "cv_match" | "interview_start";
-export type AiKind = LimitedKind | "interview_eval";
+export type AttemptKind = "start_attempt" | "answer_attempt";
 
 // Monthly limits per plan (see docs/CAREERPULSE_PRD.md §7). Infinity = no limit.
 export const PLAN_LIMITS: Record<Plan, { cv_match: number; interview_start: number; applications: number }> = {
@@ -18,7 +18,11 @@ export const PLAN_LIMITS: Record<Plan, { cv_match: number; interview_start: numb
   pro: { cv_match: 30, interview_start: 20, applications: Infinity },
 };
 
-// Burst limit for every user: max AI calls in a short window.
-export const BURST_LIMIT = { calls: 10, minutes: 10 };
+// Burst limits for every user: max tries in a short window, counted separately.
+// One interview needs 1 start and 5 answers, so 20 answers leave room for retries.
+export const BURST_MINUTES = 10;
+export const BURST_LIMITS: Record<AttemptKind, number> = { start_attempt: 10, answer_attempt: 20 };
 
-export const MAX_CV_BYTES = 5 * 1024 * 1024;
+// Vercel refuses requests above 4.5 MB, so the CV limit is 4 MB.
+export const MAX_CV_MB = 4;
+export const MAX_CV_BYTES = MAX_CV_MB * 1024 * 1024;

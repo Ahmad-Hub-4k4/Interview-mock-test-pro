@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { generateJson } from "@/lib/ai";
-import { requireUser } from "@/lib/auth";
+import { generateJson, isAiConfigured } from "@/lib/ai/client";
+import { AI_MESSAGES, aiErrorMessage } from "@/lib/ai/errors";
+import { requireUser, type AppSupabase } from "@/lib/auth";
 import { QUESTIONS_PER_INTERVIEW } from "@/lib/constants";
+import { DB_ERROR, throwIfError, unwrap } from "@/lib/db";
 import { firstError, type FormState } from "@/lib/form-state";
-import { checkAiLimit, recordAiUsage } from "@/lib/limits";
-import { mockEvaluation, mockQuestions } from "@/lib/mock-ai";
+import { beginAttempt, beginStart, recordSuccess } from "@/lib/limits";
 import { evaluationPrompt, questionSetPrompt } from "@/lib/prompts";
 import { AnswerSchema, EvaluationSchema, InterviewStartSchema, QuestionSetSchema, type MatchResult } from "@/lib/schemas";
 import { averageScore, rubricToScore } from "@/lib/scoring";
@@ -23,20 +24,24 @@ export async function startInterview(_prev: FormState, formData: FormData): Prom
   });
   if (!parsed.success) return { error: firstError(parsed.error) };
   const input = parsed.data;
-
-  const limitMessage = await checkAiLimit(supabase, user.id, "interview_start");
-  if (limitMessage) return { error: limitMessage };
+  if (!isAiConfigured()) return { error: AI_MESSAGES.not_configured };
 
   let focusSkills: string[] = [];
-  if (input.match_id) {
-    const { data: match } = await supabase.from("match_results").select("result").eq("id", input.match_id).single();
-    const r = match?.result as MatchResult | undefined;
-    focusSkills = [...(r?.missing_skills ?? []), ...(r?.nice_missing ?? [])].slice(0, 6);
+  try {
+    const limitMessage = await beginStart(supabase, user.id, "interview_start");
+    if (limitMessage) return { error: limitMessage };
+
+    if (input.match_id) {
+      const match = unwrap(await supabase.from("match_results").select("result").eq("id", input.match_id).maybeSingle());
+      const r = match?.result as MatchResult | undefined;
+      focusSkills = [...(r?.missing_skills ?? []), ...(r?.nice_missing ?? [])].slice(0, 6);
+    }
+  } catch {
+    return { error: DB_ERROR };
   }
 
   let questions;
   try {
-    await recordAiUsage(supabase, "interview_start");
     const prompt = questionSetPrompt({
       role: input.role,
       difficulty: input.difficulty,
@@ -44,12 +49,10 @@ export async function startInterview(_prev: FormState, formData: FormData): Prom
       count: QUESTIONS_PER_INTERVIEW,
       focusSkills,
     });
-    const set = await generateJson(prompt, QuestionSetSchema, () =>
-      mockQuestions(input.role, QUESTIONS_PER_INTERVIEW, focusSkills),
-    );
+    const set = await generateJson(prompt, QuestionSetSchema);
     questions = set.questions.slice(0, QUESTIONS_PER_INTERVIEW);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not create questions." };
+    return { error: aiErrorMessage(e) };
   }
 
   const { data: session, error } = await supabase.from("interview_sessions").insert(input).select("id").single();
@@ -64,68 +67,98 @@ export async function startInterview(_prev: FormState, formData: FormData): Prom
       hint: q.hint,
     })),
   );
-  if (qError) return { error: "Could not save the questions. Please try again." };
+  if (qError) {
+    await supabase.from("interview_sessions").delete().eq("id", session.id); // do not leave an empty interview
+    return { error: "Could not save the questions. Please try again." };
+  }
+  await recordSuccess(supabase, "interview_start");
 
   redirect(`/interview/${session.id}`);
 }
 
-// Evaluate one answer with the rubric. When the last question is answered, finish the session.
+// Form action: on an error, give the typed answer back so it is not lost.
 export async function submitAnswer(_prev: FormState, formData: FormData): Promise<FormState> {
+  const error = await evaluateAnswer(formData);
+  return error ? { error, values: { answer: String(formData.get("answer") ?? "") } } : { success: "Answer evaluated." };
+}
+
+// Evaluate one answer with the rubric and save it. Returns an error message, or null when saved.
+async function evaluateAnswer(formData: FormData): Promise<string | null> {
   const { supabase, user } = await requireUser();
   const parsed = AnswerSchema.safeParse({ question_id: formData.get("question_id"), answer: formData.get("answer") });
-  if (!parsed.success) return { error: firstError(parsed.error) };
+  if (!parsed.success) return firstError(parsed.error);
+  const { question_id, answer } = parsed.data;
+  if (!isAiConfigured()) return AI_MESSAGES.not_configured;
 
-  const { data: q } = await supabase
-    .from("interview_questions")
-    .select("id, session_id, question, answer, interview_sessions(role)")
-    .eq("id", parsed.data.question_id)
-    .single();
-  if (!q) return { error: "Question not found." };
-  if (q.answer) return { error: "This question is already answered." };
+  let q, profile;
+  try {
+    q = unwrap(
+      await supabase
+        .from("interview_questions")
+        .select("id, session_id, question, answer, interview_sessions(role)")
+        .eq("id", question_id)
+        .maybeSingle(),
+    );
+    if (!q) return "Question not found.";
+    if (q.answer) return "This question is already answered.";
+    profile = unwrap(await supabase.from("profiles").select("feedback_language").eq("id", user.id).maybeSingle());
 
-  const limitMessage = await checkAiLimit(supabase, user.id, "interview_eval");
-  if (limitMessage) return { error: limitMessage };
+    const limitMessage = await beginAttempt(supabase, "answer_attempt");
+    if (limitMessage) return limitMessage;
+  } catch {
+    return DB_ERROR;
+  }
 
-  const { data: profile } = await supabase.from("profiles").select("feedback_language").eq("id", user.id).single();
   const session = q.interview_sessions as unknown as { role: string } | null;
-
   let evaluation;
   try {
-    await recordAiUsage(supabase, "interview_eval");
     const prompt = evaluationPrompt({
       role: session?.role ?? "Candidate",
       question: q.question,
-      answer: parsed.data.answer,
+      answer,
       language: profile?.feedback_language === "roman_urdu" ? "roman_urdu" : "en",
     });
-    evaluation = await generateJson(prompt, EvaluationSchema, () => mockEvaluation(parsed.data.answer));
+    evaluation = await generateJson(prompt, EvaluationSchema);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Evaluation failed." };
+    return aiErrorMessage(e);
   }
 
-  await supabase
-    .from("interview_questions")
-    .update({
-      answer: parsed.data.answer,
-      evaluation,
-      score: rubricToScore(evaluation.scores),
-      answered_at: new Date().toISOString(),
-    })
-    .eq("id", q.id);
-
-  // Finish the session if every question now has a score.
-  const { data: all } = await supabase.from("interview_questions").select("score").eq("session_id", q.session_id);
-  if (all && all.every((row) => row.score !== null)) {
-    await supabase
-      .from("interview_sessions")
-      .update({
-        status: "completed",
-        overall_score: averageScore(all.map((row) => row.score)),
-        completed_at: new Date().toISOString(),
-      })
-      .eq("id", q.session_id);
+  try {
+    // "answer is null" means a double click cannot overwrite an answer that is already saved.
+    const saved = unwrap(
+      await supabase
+        .from("interview_questions")
+        .update({ answer, evaluation, score: rubricToScore(evaluation.scores), answered_at: new Date().toISOString() })
+        .eq("id", q.id)
+        .is("answer", null)
+        .select("id"),
+    );
+    if (saved.length === 0) return "This question is already answered.";
+  } catch {
+    return "Your answer could not be saved. Please try again.";
   }
 
+  try {
+    await finishIfComplete(supabase, q.session_id);
+  } catch {
+    return "Your answer was saved, but the final report was not. Please refresh the page.";
+  }
   revalidatePath(`/interview/${q.session_id}`);
-  return { success: "Answer evaluated." };
+  return null;
+}
+
+// When every question has a score, close the session and save the overall score.
+async function finishIfComplete(supabase: AppSupabase, sessionId: string) {
+  const rows = unwrap(await supabase.from("interview_questions").select("score").eq("session_id", sessionId));
+  if (rows.some((row) => row.score === null)) return;
+
+  const { error } = await supabase
+    .from("interview_sessions")
+    .update({
+      status: "completed",
+      overall_score: averageScore(rows.map((row) => row.score)),
+      completed_at: new Date().toISOString(),
+    })
+    .eq("id", sessionId);
+  throwIfError(error);
 }

@@ -1,17 +1,18 @@
 import { Card, PageTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { PLAN_LIMITS, type Plan } from "@/lib/constants";
+import { unwrap } from "@/lib/db";
 import { monthlyUsage } from "@/lib/limits";
 import { DeleteDataForm, ProfileForm } from "./ProfileForms";
 
 export default async function ProfilePage() {
   const { supabase, user } = await requireUser();
-  const [{ data: profile }, usage] = await Promise.all([
-    supabase.from("profiles").select("full_name, university, target_role, feedback_language, plan").eq("id", user.id).single(),
+  const [profile, usage] = await Promise.all([
+    supabase.from("profiles").select("full_name, university, target_role, feedback_language, plan").eq("id", user.id).single().then(unwrap),
     monthlyUsage(supabase),
   ]);
 
-  const plan = (profile?.plan ?? "free") as Plan;
+  const plan = (profile.plan) as Plan;
   const limits = PLAN_LIMITS[plan];
 
   return (
@@ -22,10 +23,10 @@ export default async function ProfilePage() {
           <h2 className="mb-4 font-semibold">Your details</h2>
           <ProfileForm
             profile={{
-              full_name: profile?.full_name ?? "",
-              university: profile?.university ?? "",
-              target_role: profile?.target_role ?? "",
-              feedback_language: profile?.feedback_language ?? "en",
+              full_name: profile.full_name ?? "",
+              university: profile.university ?? "",
+              target_role: profile.target_role ?? "",
+              feedback_language: profile.feedback_language,
             }}
           />
         </Card>

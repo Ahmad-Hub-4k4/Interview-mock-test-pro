@@ -1,19 +1,19 @@
 import type { AppSupabase } from "@/lib/auth";
-import { BURST_LIMIT, PLAN_LIMITS, type AiKind, type LimitedKind, type Plan } from "@/lib/constants";
+import { BURST_LIMITS, BURST_MINUTES, PLAN_LIMITS, type AttemptKind, type LimitedKind, type Plan } from "@/lib/constants";
+import { throwIfError, unwrap } from "@/lib/db";
 
 const LABELS: Record<LimitedKind, string> = { cv_match: "CV matches", interview_start: "mock interviews" };
 
-// Pure rule (tested): returns an error message, or null if the user may continue.
-export function limitError(plan: Plan, kind: AiKind, monthlyUsed: number, recentCalls: number): string | null {
-  if (recentCalls >= BURST_LIMIT.calls) {
-    return `Too many AI requests. Please wait ${BURST_LIMIT.minutes} minutes and try again.`;
-  }
-  if (kind === "interview_eval") return null; // answers are covered by the interview limit
+// Pure rules (tested): return an error message, or null if the user may continue.
+export function monthlyLimitError(plan: Plan, kind: LimitedKind, used: number): string | null {
   const limit = PLAN_LIMITS[plan][kind];
-  if (monthlyUsed >= limit) {
-    return `You have used all ${limit} ${LABELS[kind]} for this month on the ${plan} plan.`;
-  }
-  return null;
+  return used >= limit ? `You have used all ${limit} ${LABELS[kind]} for this month on the ${plan} plan.` : null;
+}
+
+export function burstLimitError(kind: AttemptKind, recent: number): string | null {
+  return recent >= BURST_LIMITS[kind]
+    ? `Too many AI requests. Please wait ${BURST_MINUTES} minutes and try again.`
+    : null;
 }
 
 function startOfMonthIso() {
@@ -22,30 +22,40 @@ function startOfMonthIso() {
 }
 
 export async function getPlan(supabase: AppSupabase, userId: string): Promise<Plan> {
-  const { data } = await supabase.from("profiles").select("plan").eq("id", userId).single();
-  return (data?.plan as Plan) ?? "free";
+  const profile = unwrap(await supabase.from("profiles").select("plan").eq("id", userId).maybeSingle());
+  return (profile?.plan as Plan) ?? "free";
 }
 
-export async function countUsage(supabase: AppSupabase, kind: AiKind | null, sinceIso: string) {
-  let query = supabase.from("ai_usage").select("id", { count: "exact", head: true }).gte("created_at", sinceIso);
-  if (kind) query = query.eq("kind", kind);
-  const { count } = await query;
+// RLS makes sure we only count this user's rows.
+async function countUsage(supabase: AppSupabase, kind: LimitedKind | AttemptKind, sinceIso: string) {
+  const { count, error } = await supabase
+    .from("ai_usage")
+    .select("id", { count: "exact", head: true })
+    .eq("kind", kind)
+    .gte("created_at", sinceIso);
+  throwIfError(error);
   return count ?? 0;
 }
 
-// Check limits before an AI call. RLS makes sure we only count this user's rows.
-export async function checkAiLimit(supabase: AppSupabase, userId: string, kind: AiKind) {
-  const tenMinutesAgo = new Date(Date.now() - BURST_LIMIT.minutes * 60_000).toISOString();
-  const [plan, monthlyUsed, recentCalls] = await Promise.all([
-    getPlan(supabase, userId),
-    countUsage(supabase, kind, startOfMonthIso()),
-    countUsage(supabase, null, tenMinutesAgo),
-  ]);
-  return limitError(plan, kind, monthlyUsed, recentCalls);
+// Call before starting a CV match or an interview. Returns an error message, or null after noting the attempt.
+export async function beginStart(supabase: AppSupabase, userId: string, kind: LimitedKind) {
+  const [plan, used] = await Promise.all([getPlan(supabase, userId), countUsage(supabase, kind, startOfMonthIso())]);
+  return monthlyLimitError(plan, kind, used) ?? (await beginAttempt(supabase, "start_attempt"));
 }
 
-export async function recordAiUsage(supabase: AppSupabase, kind: AiKind) {
-  await supabase.from("ai_usage").insert({ kind });
+// Call before evaluating an answer. Attempts count even if the AI fails, to stop rapid repeats.
+export async function beginAttempt(supabase: AppSupabase, kind: AttemptKind) {
+  const since = new Date(Date.now() - BURST_MINUTES * 60_000).toISOString();
+  const message = burstLimitError(kind, await countUsage(supabase, kind, since));
+  if (message) return message;
+  throwIfError((await supabase.from("ai_usage").insert({ kind })).error);
+  return null;
+}
+
+// Call only after the result is saved, so a failed AI call does not use up the monthly limit.
+export async function recordSuccess(supabase: AppSupabase, kind: LimitedKind) {
+  const { error } = await supabase.from("ai_usage").insert({ kind });
+  if (error) console.error("Usage was not recorded:", error.code); // the user already has the result
 }
 
 export async function monthlyUsage(supabase: AppSupabase) {

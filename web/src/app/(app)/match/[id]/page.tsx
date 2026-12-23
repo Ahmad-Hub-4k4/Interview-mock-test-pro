@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, ScoreBadge, SkillChips, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { isUuid, unwrap } from "@/lib/db";
 import type { MatchResult } from "@/lib/schemas";
 import { scoreLabel } from "@/lib/scoring";
 import { saveMatchToTracker } from "@/app/(app)/tracker/actions";
@@ -9,11 +10,13 @@ import { saveMatchToTracker } from "@/app/(app)/tracker/actions";
 export default async function MatchResultPage(props: PageProps<"/match/[id]">) {
   const { id } = await props.params;
   const { supabase } = await requireUser();
-  const { data: match } = await supabase
+  if (!isUuid(id)) notFound();
+  const match = await supabase
     .from("match_results")
     .select("id, job_title, company, score, result, created_at")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .then(unwrap);
   if (!match) notFound();
 
   const r = match.result as MatchResult;

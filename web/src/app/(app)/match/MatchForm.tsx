@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { FormMessage, SubmitButton } from "@/components/form";
+import { MAX_CV_MB } from "@/lib/constants";
 import { analyzeMatch } from "./actions";
 
 type SavedCv = { id: string; file_name: string };
@@ -13,7 +14,7 @@ export function MatchForm({ savedCvs }: { savedCvs: SavedCv[] }) {
     <form action={action} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">Upload CV (PDF or DOCX, max 5 MB)</span>
+          <span className="mb-1 block text-sm font-medium">Upload CV (PDF or DOCX, max {MAX_CV_MB} MB)</span>
           <input name="cv_file" type="file" accept=".pdf,.docx" className="field" />
         </label>
         {savedCvs.length > 0 && (
@@ -33,11 +34,17 @@ export function MatchForm({ savedCvs }: { savedCvs: SavedCv[] }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Job title</span>
-          <input name="job_title" maxLength={120} placeholder="e.g. Junior React Developer" className="field" />
+          <input
+            name="job_title"
+            defaultValue={state?.values?.job_title}
+            maxLength={120}
+            placeholder="e.g. Junior React Developer"
+            className="field"
+          />
         </label>
         <label className="block">
           <span className="mb-1 block text-sm font-medium">Company (optional)</span>
-          <input name="company" maxLength={120} className="field" />
+          <input name="company" defaultValue={state?.values?.company} maxLength={120} className="field" />
         </label>
       </div>
 
@@ -45,6 +52,7 @@ export function MatchForm({ savedCvs }: { savedCvs: SavedCv[] }) {
         <span className="mb-1 block text-sm font-medium">Job description</span>
         <textarea
           name="job_description"
+          defaultValue={state?.values?.job_description}
           required
           minLength={100}
           maxLength={15000}

@@ -1,29 +1,31 @@
 import Link from "next/link";
-import { Card, DemoNotice, EmptyState, PageTitle, ScoreBadge, formatDate } from "@/components/ui";
-import { isAiConfigured } from "@/lib/ai";
+import { Card, AiNotice, EmptyState, PageTitle, ScoreBadge, formatDate } from "@/components/ui";
+import { isAiConfigured } from "@/lib/ai/client";
 import { requireUser } from "@/lib/auth";
+import { isUuid, unwrap } from "@/lib/db";
 import { StartForm } from "./StartForm";
 
 export default async function InterviewPage(props: PageProps<"/interview">) {
   const { matchId } = await props.searchParams;
   const { supabase, user } = await requireUser();
 
-  const [{ data: sessions }, { data: profile }, { data: match }] = await Promise.all([
+  const [sessions, profile, match] = await Promise.all([
     supabase
       .from("interview_sessions")
       .select("id, role, difficulty, interview_type, status, overall_score, created_at")
       .order("created_at", { ascending: false })
-      .limit(20),
-    supabase.from("profiles").select("target_role").eq("id", user.id).single(),
-    typeof matchId === "string"
-      ? supabase.from("match_results").select("id, job_title, company").eq("id", matchId).maybeSingle()
-      : Promise.resolve({ data: null }),
+      .limit(20)
+      .then(unwrap),
+    supabase.from("profiles").select("target_role").eq("id", user.id).maybeSingle().then(unwrap),
+    isUuid(matchId)
+      ? supabase.from("match_results").select("id, job_title, company").eq("id", matchId).maybeSingle().then(unwrap)
+      : null,
   ]);
 
   return (
     <>
       <PageTitle title="AI Mock Interview" subtitle="5 questions, scored with a clear rubric, saved to your history." />
-      <DemoNotice show={!isAiConfigured()} />
+      <AiNotice show={!isAiConfigured()} />
 
       <Card className="mb-8">
         <StartForm
@@ -34,7 +36,7 @@ export default async function InterviewPage(props: PageProps<"/interview">) {
       </Card>
 
       <h2 className="mb-3 text-lg font-semibold">Interview history</h2>
-      {!sessions?.length ? (
+      {sessions.length === 0 ? (
         <EmptyState text="No interviews yet." />
       ) : (
         <ul className="space-y-2">

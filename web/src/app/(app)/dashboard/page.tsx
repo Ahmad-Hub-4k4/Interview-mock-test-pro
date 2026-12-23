@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, EmptyState, PageTitle, ScoreBadge, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { APPLICATION_STATUSES } from "@/lib/constants";
+import { unwrap } from "@/lib/db";
 import { pkDate } from "@/lib/dates";
 import type { MatchResult } from "@/lib/schemas";
 import { suggestNextActions } from "@/lib/suggestions";
@@ -14,21 +15,18 @@ export default async function DashboardPage() {
   const in7Days = pkDate(7);
   const in14Days = pkDate(14);
 
-  const [{ data: profile }, { data: matches }, { data: interviews }, { data: apps }] = await Promise.all([
-    supabase.from("profiles").select("full_name").eq("id", user.id).single(),
-    supabase.from("match_results").select("id, job_title, score, result, created_at").order("created_at", { ascending: false }).limit(10),
+  const [profile, matchList, interviewList, appList] = await Promise.all([
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle().then(unwrap),
+    supabase.from("match_results").select("id, job_title, score, result, created_at").order("created_at", { ascending: false }).limit(10).then(unwrap),
     supabase
       .from("interview_sessions")
       .select("id, role, overall_score, completed_at")
       .eq("status", "completed")
       .order("completed_at", { ascending: false })
-      .limit(10),
-    supabase.from("applications").select("id, company, role, status, deadline"),
+      .limit(10)
+      .then(unwrap),
+    supabase.from("applications").select("id, company, role, status, deadline").then(unwrap),
   ]);
-
-  const matchList = matches ?? [];
-  const interviewList = interviews ?? [];
-  const appList = apps ?? [];
 
   const statusCounts = APPLICATION_STATUSES.map((s) => ({ status: s, count: appList.filter((a) => a.status === s).length }));
   const upcoming = appList

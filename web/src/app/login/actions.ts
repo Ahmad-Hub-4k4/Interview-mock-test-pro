@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { authErrorMessage } from "@/lib/auth-errors";
 import { isSupabaseConfigured } from "@/lib/env";
 import { firstError, type FormState } from "@/lib/form-state";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +31,7 @@ async function signIn(_prev: FormState, formData: FormData): Promise<FormState> 
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { error: "Wrong email or password, or email not confirmed yet." };
+  if (error) return { error: authErrorMessage(error) };
 
   redirect("/dashboard");
 }
@@ -45,10 +46,13 @@ async function signUp(_prev: FormState, formData: FormData): Promise<FormState> 
     ...parsed.data,
     options: { emailRedirectTo: `${await siteUrl()}/auth/callback` },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: authErrorMessage(error) };
 
-  // If email confirmation is on, there is no session yet.
-  if (!data.session) return { success: "Account created. Check your email to confirm, then log in." };
+  // Email confirmation is on, so there is no session yet. Supabase answers the same way
+  // when the email already has an account, so the message covers both cases.
+  if (!data.session) {
+    return { success: "Check your email for a confirmation link. If you already have an account, just log in." };
+  }
   redirect("/profile");
 }
 

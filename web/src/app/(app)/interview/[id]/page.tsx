@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, ScoreBadge } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { isUuid, unwrap } from "@/lib/db";
 import type { Evaluation } from "@/lib/schemas";
+import { averageScore } from "@/lib/scoring";
 import { AnswerForm } from "./AnswerForm";
 
 const CRITERIA: { key: keyof Evaluation["scores"]; label: string }[] = [
@@ -28,20 +30,22 @@ export default async function InterviewSessionPage(props: PageProps<"/interview/
   const { id } = await props.params;
   const { supabase } = await requireUser();
 
-  const [{ data: session }, { data: rows }] = await Promise.all([
-    supabase.from("interview_sessions").select("id, role, difficulty, interview_type, status, overall_score").eq("id", id).maybeSingle(),
+  if (!isUuid(id)) notFound();
+  const [session, rows] = await Promise.all([
+    supabase.from("interview_sessions").select("id, role, difficulty, interview_type, status, overall_score").eq("id", id).maybeSingle().then(unwrap),
     supabase
       .from("interview_questions")
       .select("id, position, question, skills_tested, hint, answer, evaluation, score")
       .eq("session_id", id)
-      .order("position"),
+      .order("position")
+      .then(unwrap),
   ]);
   if (!session) notFound();
 
-  const questions = (rows ?? []) as Question[];
+  const questions = rows as Question[];
   const current = questions.find((q) => !q.answer);
   const answered = questions.filter((q) => q.answer);
-  const done = session.status === "completed";
+  const done = questions.length > 0 && !current;
 
   return (
     <>
@@ -53,7 +57,7 @@ export default async function InterviewSessionPage(props: PageProps<"/interview/
         subtitle={`${session.interview_type} · ${session.difficulty} · ${answered.length} of ${questions.length} answered`}
       />
 
-      {done && <FinalReport overall={session.overall_score} questions={questions} />}
+      {done && <FinalReport overall={session.overall_score ?? averageScore(questions.map((q) => q.score))} questions={questions} />}
 
       {current && (
         <Card className="mb-6 border-accent">

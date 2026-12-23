@@ -54,11 +54,11 @@ export function EmptyState({ text, href, cta }: { text: string; href?: string; c
   );
 }
 
-export function DemoNotice({ show }: { show: boolean }) {
+export function AiNotice({ show }: { show: boolean }) {
   if (!show) return null;
   return (
     <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-      Demo mode: no Gemini API key is set, so AI results are placeholders.
+      AI is not set up yet, so new results cannot be created right now.
     </p>
   );
 }

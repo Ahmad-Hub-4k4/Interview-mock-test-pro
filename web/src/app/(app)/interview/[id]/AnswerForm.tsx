@@ -12,6 +12,7 @@ export function AnswerForm({ questionId }: { questionId: string }) {
       <input type="hidden" name="question_id" value={questionId} />
       <textarea
         name="answer"
+        defaultValue={state?.values?.answer}
         required
         minLength={20}
         maxLength={5000}

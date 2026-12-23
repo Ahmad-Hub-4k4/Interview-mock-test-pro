@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, EmptyState, PageTitle, formatDate } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { APPLICATION_STATUSES } from "@/lib/constants";
+import { unwrap } from "@/lib/db";
 import { deleteApplication } from "./actions";
 import { AddApplicationForm, StatusSelect } from "./TrackerForms";
 
@@ -14,7 +15,7 @@ export default async function TrackerPage(props: PageProps<"/tracker">) {
     .select("id, company, role, job_link, status, deadline, notes, match_id")
     .order("created_at", { ascending: false });
   if (typeof filter === "string" && filter) query = query.eq("status", filter);
-  const { data: apps } = await query;
+  const apps = unwrap(await query);
 
   return (
     <>
@@ -39,7 +40,7 @@ export default async function TrackerPage(props: PageProps<"/tracker">) {
         ))}
       </div>
 
-      {!apps?.length ? (
+      {apps.length === 0 ? (
         <EmptyState text="No applications here yet." />
       ) : (
         <ul className="space-y-2">

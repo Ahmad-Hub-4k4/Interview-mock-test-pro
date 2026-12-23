@@ -11,7 +11,8 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   const parsed = ProfileSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
 
-  const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id);
+  // .select().single() makes "no row was changed" an error instead of a false "saved".
+  const { error } = await supabase.from("profiles").update(parsed.data).eq("id", user.id).select("id").single();
   if (error) return { error: "Could not save your profile. Please try again." };
 
   revalidatePath("/", "layout");
