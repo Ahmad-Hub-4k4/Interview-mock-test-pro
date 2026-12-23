@@ -396,7 +396,7 @@ OpenCV is a plus.
 | REST APIs | Required | Met | "Built a Telegram bot in Python that reads a public REST API every hour." | - |
 | Docker | Required | Met | "Deployed the bot with Docker on a small cloud server." | - |
 | Git | Required | Not found | None | - |
-| OpenCV | Preferred | Met | None | - |
+| OpenCV | Preferred | Met | "Wrote a face attendance system in Python with OpenCV for our department." | - |
 
 - **Experience:** not asked, so excluded.
 - **Education:** not asked, so excluded.
@@ -734,7 +734,7 @@ MS Excel is preferred.
 | --- | --- | --- | --- | --- |
 | AutoCAD | Required | Met | "Designed a 5 kW solar system for a house and drew the layout in AutoCAD." | - |
 | Load calculation | Required | Met | "Prepared a load calculation for all home appliances." | - |
-| Solar panel installation | Required | Partly met | None | CV says "Helped install rooftop solar panels at 15 houses". Really done, but in other words, so our strict name rule gives half |
+| Solar panel installation | Required | Met | None | CV says "Helped install rooftop solar panels at 15 houses". Direct evidence of installation work. The candidate assisted with the installations and does not claim independent responsibility |
 | PVsyst | Required | Not found | None | - |
 | Driving licence | Required | Not found | None | - |
 | MS Excel | Preferred | Met | None | - |
