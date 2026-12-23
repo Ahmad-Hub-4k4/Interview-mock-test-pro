@@ -1,29 +1,50 @@
 // Made-up AI answers for automated tests only. The app itself never imports this file.
-import type { Evaluation, MatchAi, QuestionSet } from "@/lib/schemas";
+import type { CompareAi, CvDetails, Evaluation, QuestionSet } from "@/lib/schemas";
 
-const KNOWN_SKILLS = [
-  "JavaScript", "TypeScript", "React", "Next.js", "Node", "Python", "Django", "SQL", "Postgres",
-  "Git", "HTML", "CSS", "Tailwind", "Java", "C++", "Excel", "Power BI", "Machine Learning",
-  "Communication", "Teamwork", "REST API", "Docker", "Linux", "AWS",
-];
-
-function findSkills(text: string) {
-  const lower = text.toLowerCase();
-  return KNOWN_SKILLS.filter((s) => lower.includes(s.toLowerCase()));
+// The details of CV_TEXT in cv-files.ts.
+export function mockDetails(changes: Partial<CvDetails> = {}): CvDetails {
+  return {
+    skills: ["React", "TypeScript", "SQL", "Git"],
+    education: [
+      {
+        title: "BS Computer Science",
+        school: "Example University",
+        level: "bachelor",
+        in_progress: true,
+        text: "BS Computer Science, Example University, 2022 - 2026",
+      },
+    ],
+    experience: [
+      {
+        title: "Web Intern",
+        company: "Example Soft",
+        start: "2024-06",
+        end: "2024-08",
+        text: "Web Intern, Example Soft, Jun 2024 - Aug 2024\nFixed bugs in a React dashboard.",
+      },
+    ],
+    projects: [
+      { title: "Budget App", text: "Budget App\nBuilt a budget tracker for students with React and stored the data in SQL." },
+    ],
+    removed_skills: [],
+    ...changes,
+  };
 }
 
-export function mockMatch(cvText: string, jobDescription: string): MatchAi {
-  const cv = findSkills(cvText);
-  const job = findSkills(jobDescription);
-  const required = job.length ? job : ["Communication"];
+type Requirement = CompareAi["requirements"][number];
+
+export function mockRequirement(name: string, changes: Partial<Requirement> = {}): Requirement {
+  return { name, kind: "required", job_quote: name, status: "met", quote: name, project_quote: "", reason: "Test reason.", ...changes };
+}
+
+export function mockCompare(requirements: Requirement[], changes: Partial<CompareAi> = {}): CompareAi {
   return {
-    cv_skills: cv,
-    required_skills: required,
-    nice_to_have_skills: [],
-    matched_skills: required.filter((s) => cv.includes(s)),
-    missing_skills: required.filter((s) => !cv.includes(s)),
-    summary: "Test data: simple keyword matching.",
-    cv_tips: ["Test tip.", "List your projects with the tools you used."],
+    requirements,
+    experience: { asked: false, months_required: 0, job_quote: "", relevant_entries: [] },
+    education: { asked: false, level: null, students_accepted: false, job_quote: "", fitting_entries: [] },
+    summary: "Test summary.",
+    cv_tips: ["Test tip."],
+    ...changes,
   };
 }
 

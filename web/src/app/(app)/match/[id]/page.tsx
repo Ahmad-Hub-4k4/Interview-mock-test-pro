@@ -6,6 +6,7 @@ import { isUuid, unwrap } from "@/lib/db";
 import type { MatchResult } from "@/lib/schemas";
 import { scoreLabel } from "@/lib/scoring";
 import { saveMatchToTracker } from "@/app/(app)/tracker/actions";
+import { ScoreBreakdown } from "./ScoreBreakdown";
 
 export default async function MatchResultPage(props: PageProps<"/match/[id]">) {
   const { id } = await props.params;
@@ -38,6 +39,11 @@ export default async function MatchResultPage(props: PageProps<"/match/[id]">) {
             <ScoreBadge score={match.score} size="lg" />
           </div>
           <p className="font-medium">{scoreLabel(match.score)}</p>
+          {r.details && (
+            <p className="mt-1 text-sm text-muted">
+              {r.details.raw} of {r.details.applicable} points
+            </p>
+          )}
           <div className="mt-6 flex flex-col gap-2">
             <Link
               href={`/interview?matchId=${match.id}`}
@@ -69,6 +75,8 @@ export default async function MatchResultPage(props: PageProps<"/match/[id]">) {
           </div>
         </Card>
 
+        {r.details && <ScoreBreakdown details={r.details} />}
+
         <Card className="lg:col-span-3">
           <h2 className="mb-3 font-semibold">How to improve your CV for this job</h2>
           <ol className="list-decimal space-y-2 pl-5">
@@ -77,8 +85,9 @@ export default async function MatchResultPage(props: PageProps<"/match/[id]">) {
             ))}
           </ol>
           <p className="mt-4 text-xs text-muted">
-            The score is calculated from the skill lists: 80% required skills, 20% nice-to-have. AI can make
-            mistakes, so check the lists.
+            {r.details
+              ? "AI wrote these tips and can make mistakes. Add only skills that you really have."
+              : "Old scoring method: 80% required skills, 20% nice-to-have, without checked quotes. Do not compare this score with newer ones."}
           </p>
         </Card>
       </div>

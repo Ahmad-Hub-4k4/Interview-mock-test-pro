@@ -56,6 +56,7 @@ async function allRows() {
 
 let rowsBefore: unknown;
 let rowsAfter: unknown;
+let rowsAfter0003: Record<string, unknown>[][];
 
 beforeAll(async () => {
   db = new PGlite();
@@ -73,6 +74,8 @@ beforeAll(async () => {
   rowsBefore = await allRows();
   await db.exec(migration("0002_grants_and_ownership"));
   rowsAfter = await allRows();
+  await db.exec(migration("0003_cv_review"));
+  rowsAfter0003 = (await allRows()) as Record<string, unknown>[][];
 }, 60_000);
 
 describe("0002 migration", () => {
@@ -141,5 +144,43 @@ describe("0002 migration", () => {
     await db.exec("rollback");
     expect(await allRows()).toEqual(before);
     expect(await as(B, `select * from profiles where id = '${B}'`)).toBe(1);
+  });
+});
+
+// Runs last, because the tests above delete rows.
+describe("0003 migration", () => {
+  const NEW_CV = "10000000-0000-0000-0000-000000000002";
+  const insert = (columns: string, values: string) =>
+    as(A, `insert into cv_documents (file_path, file_name, extracted_text, ${columns}) values ('p', 'f', 't', ${values})`);
+
+  it("only adds three columns: every old value stays the same", () => {
+    const old = rowsAfter as Record<string, unknown>[][];
+    const expected = old.map((rows, i) =>
+      TABLES[i] === "cv_documents" ? rows.map((row) => ({ ...row, parsed: null, reviewed_at: null, text_source: "text" })) : rows,
+    );
+    expect(rowsAfter0003).toEqual(expected);
+  });
+
+  it("the owner can review a CV; another user and a visitor cannot see or change it", async () => {
+    expect(await insert("id, parsed", `'${NEW_CV}', '{"skills":["React"]}'`)).toBe(1);
+    const review = `update cv_documents set parsed = '{"skills":[]}', reviewed_at = now() where id = '${NEW_CV}'`;
+    const read = `select parsed, reviewed_at, text_source from cv_documents where id = '${NEW_CV}'`;
+    expect([await as(A, review), await as(A, read)]).toEqual([1, 1]);
+    expect([await as(B, review), await as(B, read)]).toEqual([0, 0]);
+    expect([await as(null, review), await as(null, read)]).toEqual([DENIED, DENIED]);
+  });
+
+  it("refuses wrong values", async () => {
+    const REFUSED = "23514"; // a check failed
+    expect(await insert("parsed", "'[1]'")).toBe(REFUSED);
+    expect(await insert("reviewed_at", "now()")).toBe(REFUSED);
+    expect(await insert("text_source", "'guess'")).toBe(REFUSED);
+  });
+
+  it("a second run is refused and changes nothing", async () => {
+    const before = await allRows();
+    await expect(db.exec(migration("0003_cv_review"))).rejects.toThrow(/already exists/);
+    await db.exec("rollback");
+    expect(await allRows()).toEqual(before);
   });
 });

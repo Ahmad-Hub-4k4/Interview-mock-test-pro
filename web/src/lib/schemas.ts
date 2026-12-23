@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { APPLICATION_STATUSES, DIFFICULTIES, INTERVIEW_TYPES } from "@/lib/constants";
+import type { ScoreResult } from "@/lib/match-score";
 
 // ---------- AI outputs (Gemini must return exactly these shapes) ----------
 
@@ -10,21 +11,85 @@ const aiText = (max: number) =>
     .describe(`At most ${max} characters.`)
     .transform((v) => v.trim().slice(0, max));
 
-const skillList = z.array(aiText(60)).max(40);
+const skillList = z.array(aiText(60)).max(60);
 
-export const MatchAiSchema = z.object({
-  cv_skills: skillList,
-  required_skills: skillList,
-  nice_to_have_skills: skillList,
-  matched_skills: skillList,
-  missing_skills: skillList,
-  summary: aiText(800),
-  cv_tips: z.array(aiText(300)).min(1).max(6),
+// ---------- CV details: read by the AI, corrected by the user ----------
+
+export const EDUCATION_LEVELS = ["school", "intermediate", "diploma", "bachelor", "master", "phd"] as const;
+export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
+
+// "2024-06", or empty when unknown. Anything else becomes empty, so the user can fill it in.
+const cleanMonth = (v: string) => (/^(19|20)\d\d-(0[1-9]|1[0-2])$/.test(v.trim()) ? v.trim() : "");
+const startMonth = z.string().describe('"YYYY-MM", or "" if the month is not written.').transform(cleanMonth);
+const endMonth = z
+  .string()
+  .describe('"YYYY-MM", "present", or "" if the month is not written.')
+  .transform((v) => (v.trim().toLowerCase() === "present" ? "present" : cleanMonth(v)));
+
+const name = aiText(150);
+const cvLines = aiText(2000);
+
+export const CvDetailsAiSchema = z.object({
+  skills: skillList,
+  education: z
+    .array(z.object({ title: name, school: name, level: z.enum(EDUCATION_LEVELS), in_progress: z.boolean(), text: cvLines }))
+    .max(10),
+  experience: z.array(z.object({ title: name, company: name, start: startMonth, end: endMonth, text: cvLines })).max(15),
+  projects: z.array(z.object({ title: name, text: cvLines })).max(15),
 });
-export type MatchAi = z.infer<typeof MatchAiSchema>;
 
-// What we store in match_results.result (AI output + our own computed lists).
-export type MatchResult = MatchAi & { nice_missing: string[] };
+// What we store in cv_documents.parsed.
+export const CvDetailsSchema = CvDetailsAiSchema.extend({ removed_skills: z.array(aiText(60)).max(200) });
+export type CvDetails = z.infer<typeof CvDetailsSchema>;
+
+export const ScanSchema = z.object({ text: z.string() });
+
+// ---------- CV compared with a job. The AI suggests, lib/match-score.ts decides ----------
+
+export const CompareAiSchema = z.object({
+  requirements: z
+    .array(
+      z.object({
+        name: aiText(60),
+        kind: z.enum(["required", "preferred"]),
+        job_quote: aiText(400),
+        status: z.enum(["met", "partly", "not_found"]),
+        quote: aiText(400),
+        project_quote: aiText(400),
+        reason: aiText(200),
+      }),
+    )
+    .max(40),
+  experience: z.object({
+    asked: z.boolean(),
+    months_required: z.number().int().min(0).max(600),
+    job_quote: aiText(400),
+    relevant_entries: z.array(z.number().int()).max(15),
+  }),
+  education: z.object({
+    asked: z.boolean(),
+    level: z.enum(EDUCATION_LEVELS).nullable(),
+    students_accepted: z.boolean(),
+    job_quote: aiText(400),
+    fitting_entries: z.array(z.number().int()).max(10),
+  }),
+  summary: aiText(800),
+  cv_tips: z
+    .array(aiText(300))
+    .min(1)
+    .transform((tips) => tips.slice(0, 5)),
+});
+export type CompareAi = z.infer<typeof CompareAiSchema>;
+
+// What we store in match_results.result. Results from before phase 3 have no `details`.
+export type MatchResult = {
+  summary: string;
+  cv_tips: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  nice_missing?: string[];
+  details?: ScoreResult & { from_scan: boolean };
+};
 
 export const QuestionSetSchema = z.object({
   questions: z

@@ -1,18 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { mockEvaluation, mockMatch, mockQuestions } from "./mock-ai";
-import { ApplicationSchema, EvaluationSchema, MatchAiSchema, QuestionSetSchema } from "@/lib/schemas";
+import { mockCompare, mockDetails, mockEvaluation, mockQuestions, mockRequirement } from "./mock-ai";
+import { ApplicationSchema, CompareAiSchema, CvDetailsSchema, EvaluationSchema, QuestionSetSchema } from "@/lib/schemas";
 import { suggestNextActions } from "@/lib/suggestions";
 
 describe("mock AI output matches the real schemas", () => {
-  it("match", () => {
-    const m = MatchAiSchema.parse(mockMatch("I know React and SQL", "Need React, Docker and SQL"));
-    expect(m.missing_skills).toEqual(["Docker"]);
+  it("CV details", () => {
+    expect(CvDetailsSchema.parse(mockDetails())).toEqual(mockDetails());
+  });
+  it("comparison with a job", () => {
+    const compare = mockCompare([mockRequirement("React")]);
+    expect(CompareAiSchema.parse(compare)).toEqual(compare);
   });
   it("questions", () => {
     expect(QuestionSetSchema.parse(mockQuestions("Web Developer", 5, ["Docker"])).questions).toHaveLength(5);
   });
   it("evaluation", () => {
     expect(() => EvaluationSchema.parse(mockEvaluation("short answer"))).not.toThrow();
+  });
+});
+
+describe("CV dates", () => {
+  const read = (start: string, end: string) => {
+    const [job] = mockDetails().experience;
+    const [entry] = CvDetailsSchema.parse(mockDetails({ experience: [{ ...job, start, end }] })).experience;
+    return [entry.start, entry.end];
+  };
+  it("keeps clear months and empties the rest, so nothing is guessed", () => {
+    expect(read("2024-06", "Present")).toEqual(["2024-06", "present"]);
+    expect(read("2024", "June 2024")).toEqual(["", ""]);
+    expect(read("2024-13", "")).toEqual(["", ""]);
   });
 });
 

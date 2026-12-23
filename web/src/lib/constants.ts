@@ -26,3 +26,6 @@ export const BURST_LIMITS: Record<AttemptKind, number> = { start_attempt: 10, an
 // Vercel refuses requests above 4.5 MB, so the CV limit is 4 MB.
 export const MAX_CV_MB = 4;
 export const MAX_CV_BYTES = MAX_CV_MB * 1024 * 1024;
+export const MAX_CV_PAGES = 10;
+export const MAX_CV_CHARS = 20_000;
+export const MAX_UNZIPPED_BYTES = 20 * 1024 * 1024; // a small DOCX can unpack to a huge file

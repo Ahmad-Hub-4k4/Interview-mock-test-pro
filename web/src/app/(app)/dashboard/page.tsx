@@ -45,7 +45,11 @@ export default async function DashboardPage() {
     deadlinesThisWeek: upcoming.filter((a) => a.deadline! <= in7Days).length,
   });
 
-  const bestMatch = matchList.length ? Math.max(...matchList.map((m) => m.score)) : null;
+  // Scores from the old and new method are not comparable, so use only new ones when there are any.
+  const isNew = (m: (typeof matchList)[number]) => Boolean((m.result as MatchResult).details);
+  const newMatches = matchList.filter(isNew);
+  const comparable = newMatches.length ? newMatches : matchList;
+  const bestMatch = comparable.length ? Math.max(...comparable.map((m) => m.score)) : null;
 
   return (
     <>
@@ -79,7 +83,7 @@ export default async function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3 font-semibold">Match score history</h2>
-          <ScoreBars items={[...matchList].reverse().map((m) => ({ label: m.job_title || "Job", score: m.score }))} empty="No matches yet." />
+          <ScoreBars items={[...matchList].reverse().map((m) => ({ label: `${m.job_title || "Job"}${isNew(m) ? "" : " (old method)"}`, score: m.score }))} empty="No matches yet." />
         </Card>
         <Card>
           <h2 className="mb-3 font-semibold">Interview score trend</h2>

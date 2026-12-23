@@ -2,34 +2,46 @@
 
 import { useActionState } from "react";
 import { FormMessage, SubmitButton } from "@/components/form";
-import { MAX_CV_MB } from "@/lib/constants";
+import { MAX_CV_MB, MAX_CV_PAGES } from "@/lib/constants";
 import { analyzeMatch } from "./actions";
+import { uploadCv } from "./cv/actions";
 
-type SavedCv = { id: string; file_name: string };
+export function UploadForm() {
+  const [state, action] = useActionState(uploadCv, null);
 
-export function MatchForm({ savedCvs }: { savedCvs: SavedCv[] }) {
+  return (
+    <form action={action} className="space-y-3">
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium">
+          Upload a CV (PDF or DOCX, max {MAX_CV_MB} MB and {MAX_CV_PAGES} pages)
+        </span>
+        <input name="cv_file" type="file" accept=".pdf,.docx" required className="field" />
+      </label>
+      <p className="text-xs text-muted">
+        Google Gemini reads your CV. We remove email and phone numbers from the text first. A scanned CV is sent as a
+        full picture, so nothing can be removed from it.
+      </p>
+      <FormMessage state={state} />
+      <SubmitButton pendingText="Reading your CV... (up to a minute)">Upload and read CV</SubmitButton>
+    </form>
+  );
+}
+
+export function MatchForm({ cvs, selectedId }: { cvs: { id: string; file_name: string }[]; selectedId: string }) {
   const [state, action] = useActionState(analyzeMatch, null);
 
   return (
     <form action={action} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium">Upload CV (PDF or DOCX, max {MAX_CV_MB} MB)</span>
-          <input name="cv_file" type="file" accept=".pdf,.docx" className="field" />
-        </label>
-        {savedCvs.length > 0 && (
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium">...or use a saved CV</span>
-            <select name="saved_cv_id" className="field" defaultValue={savedCvs[0].id}>
-              {savedCvs.map((cv) => (
-                <option key={cv.id} value={cv.id}>
-                  {cv.file_name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium">CV</span>
+        <select name="cv_id" className="field" key={state?.values?.cv_id} defaultValue={state?.values?.cv_id ?? selectedId}>
+          {cvs.map((cv) => (
+            <option key={cv.id} value={cv.id}>
+              {cv.file_name}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
@@ -38,7 +50,7 @@ export function MatchForm({ savedCvs }: { savedCvs: SavedCv[] }) {
             name="job_title"
             defaultValue={state?.values?.job_title}
             maxLength={120}
-            placeholder="e.g. Junior React Developer"
+            placeholder="Any title, e.g. Junior React Developer"
             className="field"
           />
         </label>
@@ -63,7 +75,7 @@ export function MatchForm({ savedCvs }: { savedCvs: SavedCv[] }) {
       </label>
 
       <FormMessage state={state} />
-      <SubmitButton pendingText="Analyzing your CV... (about 15 seconds)">Analyze match</SubmitButton>
+      <SubmitButton pendingText="Comparing your CV with the job... (up to a minute)">Analyze match</SubmitButton>
     </form>
   );
 }

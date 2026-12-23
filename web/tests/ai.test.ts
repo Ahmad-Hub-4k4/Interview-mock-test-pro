@@ -44,6 +44,13 @@ describe("generateJson", () => {
     expect(body.generationConfig.responseJsonSchema.properties.summary.description).toContain("500");
   });
 
+  it("sends a scanned CV as a file, next to the prompt", async () => {
+    network.mockResolvedValueOnce(reply(good));
+    await generateJson({ ...PROMPT, file: { mimeType: "application/pdf", data: "UERG" } }, EvaluationSchema);
+    const [content] = JSON.parse(String(network.mock.calls[0][1]?.body)).contents;
+    expect(content.parts).toEqual([{ inlineData: { mimeType: "application/pdf", data: "UERG" } }, { text: PROMPT.prompt }]);
+  });
+
   it.each([
     [400, "API key not valid. Please pass a valid API key.", "invalid_key"],
     [403, "Permission denied", "invalid_key"],

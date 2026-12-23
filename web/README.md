@@ -20,7 +20,7 @@ Without the Supabase values the landing page works, but login does not.
 ## 2. Set up Supabase (one time, about 10 minutes)
 
 1. Create a free project at https://supabase.com (region: closest to Pakistan, e.g. Mumbai or Singapore).
-2. **SQL Editor** → paste all of `supabase/migrations/0001_init.sql` → **Run**. This creates the tables, RLS policies and the private `cvs` bucket. Then do the same with `0002_grants_and_ownership.sql`, which lets logged-in users use the tables. Run each file only once.
+2. **SQL Editor** → paste all of `supabase/migrations/0001_init.sql` → **Run**. This creates the tables, RLS policies and the private `cvs` bucket. Then do the same with `0002_grants_and_ownership.sql`, which lets logged-in users use the tables, and with `0003_cv_review.sql`, which CV Match needs to save reviewed CV details. Run each file only once.
 3. **Project Settings → API** (or the **Connect** button): copy the Project URL and the **publishable** key into `.env.local`:
    ```
    NEXT_PUBLIC_SUPABASE_URL=...
@@ -52,6 +52,7 @@ Without the Supabase values the landing page works, but login does not.
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates route types, then TypeScript check |
 | `npm test` | Unit tests and the two-user permission test (Vitest). They use fake AI and a local database, never your live project |
+| `npm run benchmark` | Measures CV Match with the real Gemini and 12 invented CVs. Starts only after the labels are approved. See `tests/benchmark/` |
 
 ## Local Supabase (optional, needs Docker)
 
