@@ -68,15 +68,20 @@ describe("generateJson", () => {
   it.each([
     [400, "API key not valid. Please pass a valid API key.", "invalid_key"],
     [403, "Permission denied", "invalid_key"],
-    [429, "Quota exceeded", "rate_limited"],
   ])("%i %s: stops after one try", async (status, message, type) => {
     network.mockResolvedValue(failure(status, message));
     await expect(ask()).rejects.toMatchObject({ type });
     expect(network).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the backup model when the first one is down", async () => {
-    network.mockResolvedValueOnce(failure(503, "Overloaded")).mockResolvedValueOnce(reply(good));
+  it("says so when both models are over their limit", async () => {
+    network.mockImplementation(async () => failure(429, "Quota exceeded"));
+    await expect(ask()).rejects.toMatchObject({ type: "rate_limited" });
+    expect(network).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([[503, "Overloaded"], [429, "Quota exceeded"]])("uses the backup model after %i %s", async (status, message) => {
+    network.mockResolvedValueOnce(failure(status, message)).mockResolvedValueOnce(reply(good));
     expect(await ask()).toEqual(good);
     expect(String(network.mock.calls[0][0])).not.toBe(String(network.mock.calls[1][0]));
   });

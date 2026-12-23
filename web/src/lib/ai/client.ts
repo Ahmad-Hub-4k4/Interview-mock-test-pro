@@ -49,7 +49,7 @@ export async function generateJson<T>({ system, prompt, file }: AiPrompt, schema
     } catch (error) {
       lastError = toAiError(error);
       console.error(`Gemini ${model} failed: ${lastError.type}`); // type only: no key, CV or answer text
-      if (lastError.type === "invalid_key" || lastError.type === "rate_limited") break; // a retry cannot help
+      if (lastError.type === "invalid_key") break; // the backup uses the same key. Limits are per model, so then the backup can help
     }
   }
   throw lastError;
