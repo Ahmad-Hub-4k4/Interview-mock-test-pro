@@ -16,6 +16,15 @@ export function isAiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY);
 }
 
+// Gemini can refuse a format with long list limits or huge number limits as too complex.
+// So we leave those out here. parseReply still checks every limit.
+function answerFormat(schema: z.ZodType) {
+  const json = JSON.stringify(z.toJSONSchema(schema, { io: "input" }), (key, value) =>
+    key === "maxItems" || key === "minItems" || Math.abs(value) === Number.MAX_SAFE_INTEGER ? undefined : value,
+  );
+  return JSON.parse(json);
+}
+
 // Ask Gemini for JSON that matches `schema`. Returns checked data or throws an AiError.
 export async function generateJson<T>({ system, prompt, file }: AiPrompt, schema: z.ZodType<T>): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -33,7 +42,7 @@ export async function generateJson<T>({ system, prompt, file }: AiPrompt, schema
           httpOptions: { timeout: model === MODELS.at(-1) ? LAST_TRY_MS : file ? FIRST_TRY_FILE_MS : FIRST_TRY_MS },
           systemInstruction: system,
           responseMimeType: "application/json",
-          responseJsonSchema: z.toJSONSchema(schema, { io: "input" }),
+          responseJsonSchema: answerFormat(schema),
         },
       });
       return parseReply(response.text, schema);

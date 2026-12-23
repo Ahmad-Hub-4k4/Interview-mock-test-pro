@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateJson } from "@/lib/ai/client";
 import { cleanUserText, evaluationPrompt } from "@/lib/prompts";
-import { EvaluationSchema } from "@/lib/schemas";
+import { CompareAiSchema, EvaluationSchema } from "@/lib/schemas";
 import { mockEvaluation } from "./mock-ai";
 
 const KEY = "test-key-not-real";
@@ -42,6 +42,20 @@ describe("generateJson", () => {
     expect(JSON.stringify(body.systemInstruction)).toContain("rules");
     expect(JSON.stringify(body.contents)).not.toContain("rules");
     expect(body.generationConfig.responseJsonSchema.properties.summary.description).toContain("500");
+  });
+
+  it("sends a simple answer format, but still checks the limits", async () => {
+    network.mockImplementation(async () => reply({}));
+    await expect(generateJson(PROMPT, CompareAiSchema)).rejects.toMatchObject({ type: "bad_output" });
+    const format = JSON.stringify(JSON.parse(String(network.mock.calls[0][1]?.body)).generationConfig.responseJsonSchema);
+    expect(format).toContain("project_quote");
+    expect(format).toContain('"maximum":600');
+    expect(format).not.toMatch(/maxItems|minItems|9007199254740991/);
+  });
+
+  it("says so when Gemini refuses the request itself", async () => {
+    network.mockImplementation(async () => failure(400, "The specified schema is too complex"));
+    await expect(ask()).rejects.toMatchObject({ type: "rejected" });
   });
 
   it("sends a scanned CV as a file, next to the prompt", async () => {

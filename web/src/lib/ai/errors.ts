@@ -10,6 +10,7 @@ export const AI_MESSAGES = {
   rate_limited: "The AI service has too many requests right now. Please try again in a few minutes.",
   network: NOT_REACHED,
   unavailable: NOT_REACHED,
+  rejected: "The AI service did not accept this request, so nothing was analysed. Please contact the site owner.",
   bad_output: "The AI reply was not usable. Please try again.",
 };
 export type AiErrorType = keyof typeof AI_MESSAGES;
@@ -29,6 +30,7 @@ export function toAiError(error: unknown): AiError {
   const badKey = error.status === 400 && /api key/i.test(error.message);
   if (badKey || error.status === 401 || error.status === 403) return new AiError("invalid_key");
   if (error.status === 429) return new AiError("rate_limited");
+  if (error.status === 400) return new AiError("rejected"); // a mistake in our request, not a busy service
   return new AiError("unavailable");
 }
 
