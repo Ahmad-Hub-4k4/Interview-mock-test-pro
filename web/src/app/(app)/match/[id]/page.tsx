@@ -72,8 +72,8 @@ export default async function MatchResultPage(props: PageProps<"/match/[id]">) {
         <Card className="lg:col-span-3">
           <h2 className="mb-3 font-semibold">How to improve your CV for this job</h2>
           <ol className="list-decimal space-y-2 pl-5">
-            {r.cv_tips.map((tip) => (
-              <li key={tip}>{tip}</li>
+            {r.cv_tips.map((tip, i) => (
+              <li key={i}>{tip}</li>
             ))}
           </ol>
           <p className="mt-4 text-xs text-muted">

@@ -12,7 +12,7 @@ export const DB_ERROR = "The database could not be reached. Please try again.";
 
 export function throwIfError(error: { code?: string } | null) {
   if (!error) return;
-  console.error("Database error:", error.code); // code only: messages can contain user data
+  console.error("Database error:", error.code || "no code"); // code only: messages can contain user data
   throw new Error("Database request failed.");
 }
 

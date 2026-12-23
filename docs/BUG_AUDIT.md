@@ -65,11 +65,13 @@ The existing unit tests use only demo data, so passing tests do not prove that t
 | 26 | Prompt tags can be closed by user text | Medium | From code |
 | 27 | No permission tests, CI or security headers | Medium | From code |
 
-**Phase 2 status (2026-12-23).** Tested on this computer only, with made-up users and a fake AI. Nothing here is proven on the live project yet.
+**Phase 2 status (2026-12-23).** Tested on this computer only, with made-up users and a fake AI. No fix here is proven on the live project yet.
+
+A browser test of the whole app (profile, tracker, CV match, interview, delete data) passed at phone size against a local database with `0002`, two made-up users and a fake AI. It also found that repeated AI text caused React list warnings, which is fixed. Still open from bug 14: each retry after an AI failure stores the uploaded CV again.
 
 | Bugs | Status |
 |---|---|
-| 1, 13 | Fixed in `0002_grants_and_ownership.sql`. **Not run on the live project** |
+| 1, 13 | Bug 1 is now **confirmed on live**: with a logged-in account, every page gets `42501`. Fixed in `0002_grants_and_ownership.sql`, which is **not run on the live project** yet |
 | 4 | Models and settings updated. **Still open:** no real Gemini answer yet, because the key is empty |
 | 5, 7, 8, 9, 10, 12, 17, 20 | Code fixed in Phase 2, tested locally only |
 | 11 | All page reads now show an error page. The storage steps in "Delete my data" are still bug 16 |

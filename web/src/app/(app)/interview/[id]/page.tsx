@@ -114,16 +114,16 @@ function QuestionFeedback({ q }: { q: Question }) {
             <div>
               <h3 className="mb-1 font-semibold text-green-800">Strengths</h3>
               <ul className="list-disc space-y-1 pl-5">
-                {e.strengths.map((s) => (
-                  <li key={s}>{s}</li>
+                {e.strengths.map((s, i) => (
+                  <li key={i}>{s}</li>
                 ))}
               </ul>
             </div>
             <div>
               <h3 className="mb-1 font-semibold text-red-800">Improve</h3>
               <ul className="list-disc space-y-1 pl-5">
-                {e.improvements.map((s) => (
-                  <li key={s}>{s}</li>
+                {e.improvements.map((s, i) => (
+                  <li key={i}>{s}</li>
                 ))}
               </ul>
             </div>
@@ -155,16 +155,16 @@ function FinalReport({ overall, questions }: { overall: number | null; questions
           <div>
             <h2 className="mb-1 font-semibold">Top strengths</h2>
             <ul className="list-disc space-y-1 pl-5">
-              {strengths.map((s) => (
-                <li key={s}>{s}</li>
+              {strengths.map((s, i) => (
+                <li key={i}>{s}</li>
               ))}
             </ul>
           </div>
           <div>
             <h2 className="mb-1 font-semibold">Focus next on</h2>
             <ul className="list-disc space-y-1 pl-5">
-              {improvements.map((s) => (
-                <li key={s}>{s}</li>
+              {improvements.map((s, i) => (
+                <li key={i}>{s}</li>
               ))}
             </ul>
           </div>
