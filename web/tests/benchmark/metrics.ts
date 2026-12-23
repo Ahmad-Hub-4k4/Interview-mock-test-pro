@@ -1,6 +1,7 @@
 // Compares the app's answers with the labels. No AI here, so a report can be made again for free.
 import { mainName, namesSkill, WEIGHTS, type PartKey, type ScoreResult, type Status } from "@/lib/match-score";
 import type { CompareAi } from "@/lib/schemas";
+import { RATINGS } from "./ratings";
 import { expectedValues, scoreFrom, type Case } from "./types";
 
 // What the runner saves for each run of a case. `score` is null if the app refused to give a score.
@@ -68,6 +69,15 @@ export function measure(cases: Case[], runs: Run[]) {
     averageError: ratio(scores.reduce((sum, s) => sum + s.error, 0), scores.length),
     largestError: scores.length ? Math.max(...scores.map((s) => s.error)) : null,
   };
+}
+
+// Does the score follow the owner's ratings? Compares every two cases with different ratings: the better one must score higher.
+const ORDER = ["weak", "medium", "strong"];
+export function ratingAgreement(scores: { id: number; got: number }[], ratings: Record<number, string> = RATINGS) {
+  const rank = (id: number) => ORDER.indexOf(ratings[id]);
+  const pairs = scores.flatMap((a) => scores.filter((b) => rank(a.id) > rank(b.id)).map((b) => ({ better: a, worse: b })));
+  const wrong = pairs.filter((p) => p.better.got <= p.worse.got).map((p) => ({ better: p.better.id, worse: p.worse.id }));
+  return { pairs: pairs.length, agreement: ratio(pairs.length - wrong.length, pairs.length), wrong };
 }
 
 // Other weights, calculated from the same answers. This needs no new AI requests.

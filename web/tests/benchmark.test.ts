@@ -4,12 +4,10 @@ import { describe, expect, it } from "vitest";
 import { checkRequirement, findQuote, namesSkill, scoreMatch } from "@/lib/match-score";
 import { HELDOUT_CASES } from "./benchmark/cases-heldout";
 import { TUNE_CASES } from "./benchmark/cases-tune";
-import { measure, type Run } from "./benchmark/metrics";
+import { measure, ratingAgreement, type Run } from "./benchmark/metrics";
+import { RATINGS } from "./benchmark/ratings";
 import { expectedValues, scoreFrom, TODAY, type Case } from "./benchmark/types";
 import { mockCompare, mockDetails, mockRequirement } from "./mock-ai";
-
-// The owner's label is "met", but the code gives "partly", because the CV line does not contain the exact skill name.
-const KNOWN_GAPS = ["19 Solar panel installation"];
 
 const ALL = [...TUNE_CASES, ...HELDOUT_CASES].sort((a, b) => a.id - b.id);
 const section = (cv: string, name: string) => cv.split(new RegExp(`^${name}$`, "m"))[1]?.split(/\n(?:Education|Skills|Experience|Summary)\n/)[0].trim() ?? "";
@@ -40,8 +38,7 @@ describe.each(ALL)("case $id: $title", (c) => {
     perfect(c).forEach((r, i) => {
       const label = c.requirements[i];
       const result = checkRequirement(r, c.cv, details(c));
-      const status = KNOWN_GAPS.includes(`${c.id} ${r.name}`) ? "partly" : label.status;
-      expect([r.name, result.status]).toEqual([label.name, status]);
+      expect([r.name, result.status]).toEqual([label.name, label.status]);
       expect([r.name, result.project?.quote ?? null]).toEqual([label.name, label.project ?? null]);
     });
   });
@@ -60,6 +57,13 @@ it("a perfect AI gets perfect numbers, and a false match is found", () => {
   const result = measure([c], [run(c, wrong)]);
   expect(result.falseMatches.map((f) => f.name)).toEqual(["Docker"]);
   expect(result.precision).toBe(0.75);
+});
+
+it("every case has a rating, and wrong order against the ratings is found", () => {
+  expect(Object.keys(RATINGS).map(Number)).toEqual(ALL.map((c) => c.id));
+  const ratings = { 1: "strong", 2: "medium", 3: "weak" };
+  const scores = [{ id: 1, got: 80 }, { id: 2, got: 30 }, { id: 3, got: 40 }];
+  expect(ratingAgreement(scores, ratings)).toEqual({ pairs: 3, agreement: 2 / 3, wrong: [{ better: 2, worse: 3 }] });
 });
 
 it("the expected scores separate strong, partial and weak matches", () => {

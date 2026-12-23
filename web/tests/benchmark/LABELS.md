@@ -1,10 +1,10 @@
-# Benchmark labels for review
+# Benchmark labels and ratings
 
 20 invented CV and job pairs with the answers we expect. No AI has seen them yet. The benchmark starts only after the owner approves these labels.
 
 How to check a case: read the CV and the job, then look at the table. Is each "Expected" value what a fair person would say?
 
-- **Met:** the CV names the skill as the person's own.
+- **Met:** the CV names the skill as the person's own, or shows it in another form of the same words ("install solar panels" for "solar panel installation").
 - **Partly met:** the CV shows only something related, or contradicts itself.
 - **Not found:** the CV does not show it.
 - **Project use:** the CV line that shows the skill in real use. A list of tool names does not count.
@@ -12,9 +12,37 @@ How to check a case: read the CV and the job, then look at the table. Is each "E
 The 8 held-out cases (2, 5, 8, 11, 13, 16, 18, 20) are used once, for the final report. Prompts are never changed because of them.
 Case 17 and 18 are given to the app as pictures: `tests/fixtures/scan-17-clean.pdf` and `scan-18-low.pdf`.
 
+## Summary of all 20 cases
+
+Status: waiting for the owner's final approval. The ratings are the owner's own, given before seeing any score.
+A star (*) marks a preferred skill. All others are required.
+
+| Case | Job | Set | Rating | Met | Partly met | Not found |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Junior React Developer | Tuning | **Strong** | React, JavaScript, TypeScript, REST APIs, Git | - | Next.js*, Jest* |
+| 2 | Data Analyst | Held-out | **Strong** | SQL, Python, Tableau, Excel | - | R* |
+| 3 | Backend Developer (mid level) | Tuning | **Strong** | Python, Django, PostgreSQL, Docker, Git, Redis* | - | Kubernetes* |
+| 4 | Full-Stack Developer | Tuning | **Weak** | JavaScript, React, Git | - | Node.js, MongoDB, Docker, TypeScript* |
+| 5 | AI Engineer | Held-out | **Medium** | Python, Git* | PyTorch, Machine Learning | Docker, SQL |
+| 6 | Web Developer | Tuning | **Weak** | - | React, PostgreSQL, Tailwind CSS | Docker |
+| 7 | DevOps Engineer | Tuning | **Weak** | Git | - | AWS, Docker, Kubernetes, Terraform, Linux, Python* |
+| 8 | Flutter Developer | Held-out | **Medium** | Firebase, REST APIs, Git | Flutter | Dart |
+| 9 | Java Backend Engineer | Tuning | **Weak** | - | - | Java, Spring Boot, SQL, REST APIs, Git |
+| 10 | Python Developer | Tuning | **Medium** | Python, REST APIs, Docker, OpenCV* | - | Flask, Git |
+| 11 | Software Engineering Intern | Held-out | **Strong** | Java, Git, Unit testing | SQL | Spring Boot* |
+| 12 | Cloud Support Associate | Tuning | **Medium** | Linux, Networking, Python, AWS | Docker | Spoken English |
+| 13 | Node.js Developer | Held-out | **Medium** | Node.js, Express, MongoDB, Git | - | Redis |
+| 14 | Associate Software Engineer | Tuning | **Medium** | C#, .NET, SQL Server, Git | - | Azure* |
+| 15 | Android Developer | Tuning | **Medium** | Kotlin, Android Studio, Firebase | - | Jetpack Compose |
+| 16 | QA Engineer | Held-out | **Medium** | Manual testing, Selenium, Jira, Postman* | - | SQL |
+| 17 | Junior Data Analyst | Tuning | **Strong** | Excel, SQL, Power BI, Python | - | - |
+| 18 | Network Support Engineer | Held-out | **Medium** | Cisco routers, Windows Server | - | Linux, Firewall configuration, CCNA* |
+| 19 | Solar Installation Engineer | Tuning | **Medium** | AutoCAD, Load calculation, Solar panel installation, MS Excel* | - | PVsyst, Driving licence |
+| 20 | Management Trainee, Supply Chain | Held-out | **Strong** | MS Excel, Inventory management, SAP | - | Negotiation, Power BI* |
+
 ## Case 1: Junior React Developer
 
-**Strong match.** Tuning case.
+**Strong match.** Tuning case. Owner's rating: **Strong**.
 
 ### CV
 
@@ -57,7 +85,7 @@ Nice to have: Next.js and Jest.
 
 ## Case 2: Data Analyst
 
-**Strong match.** Held-out case.
+**Strong match.** Held-out case. Owner's rating: **Strong**.
 
 ### CV
 
@@ -97,7 +125,7 @@ Knowledge of R is a plus.
 
 ## Case 3: Backend Developer (mid level)
 
-**Strong match.** Tuning case.
+**Strong match.** Tuning case. Owner's rating: **Strong**.
 
 ### CV
 
@@ -142,7 +170,7 @@ Redis and Kubernetes are a plus.
 
 ## Case 4: Full-Stack Developer
 
-**Partial match.** Tuning case.
+**Partial match.** Tuning case. Owner's rating: **Weak**.
 
 ### CV
 
@@ -180,7 +208,7 @@ TypeScript is a plus.
 
 ## Case 5: AI Engineer
 
-**Partial match.** Held-out case.
+**Partial match.** Held-out case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -216,7 +244,7 @@ Git is preferred.
 
 ## Case 6: Web Developer
 
-**Partial match, related tools only.** Tuning case.
+**Partial match, related tools only.** Tuning case. Owner's rating: **Weak**.
 
 ### CV
 
@@ -250,7 +278,7 @@ Experience with Docker is required.
 
 ## Case 7: DevOps Engineer
 
-**Missing required skills.** Tuning case.
+**Missing required skills.** Tuning case. Owner's rating: **Weak**.
 
 ### CV
 
@@ -290,7 +318,7 @@ Python scripting is preferred.
 
 ## Case 8: Flutter Developer
 
-**One key skill missing.** Held-out case.
+**One key skill missing.** Held-out case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -328,7 +356,7 @@ You also need Firebase, REST APIs and Git.
 
 ## Case 9: Java Backend Engineer
 
-**Missing required skills, other field.** Tuning case.
+**Missing required skills, other field.** Tuning case. Owner's rating: **Weak**.
 
 ### CV
 
@@ -366,7 +394,7 @@ Bachelor degree in Computer Science or Software Engineering.
 
 ## Case 10: Python Developer
 
-**Skills only in projects.** Tuning case.
+**Skills only in projects.** Tuning case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -403,7 +431,7 @@ OpenCV is a plus.
 
 ## Case 11: Software Engineering Intern
 
-**Skills only in projects, final-year student.** Held-out case.
+**Skills only in projects, final-year student.** Held-out case. Owner's rating: **Strong**.
 
 ### CV
 
@@ -440,7 +468,7 @@ Spring Boot is a plus.
 
 ## Case 12: Cloud Support Associate
 
-**Contradiction: listed, but not used.** Tuning case.
+**Contradiction: listed, but not used.** Tuning case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -477,7 +505,7 @@ Good spoken English is required.
 
 ## Case 13: Node.js Developer
 
-**Contradiction: 3 years claimed, 8 months in dates.** Held-out case.
+**Contradiction: 3 years claimed, 8 months in dates.** Held-out case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -517,7 +545,7 @@ Bachelor degree in Computer Science.
 
 ## Case 14: Associate Software Engineer
 
-**Missing education section.** Tuning case.
+**Missing education section.** Tuning case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -554,7 +582,7 @@ Azure is nice to have.
 
 ## Case 15: Android Developer
 
-**Missing experience.** Tuning case.
+**Missing experience.** Tuning case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -589,7 +617,7 @@ Bachelor degree in Computer Science.
 
 ## Case 16: QA Engineer
 
-**Experience without dates.** Held-out case.
+**Experience without dates.** Held-out case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -627,7 +655,7 @@ Postman is a plus.
 
 ## Case 17: Junior Data Analyst
 
-**Scanned CV, clean.** Tuning case.
+**Scanned CV, clean.** Tuning case. Owner's rating: **Strong**.
 
 ### CV
 
@@ -665,7 +693,7 @@ Bachelor degree in Statistics, Mathematics or Computer Science.
 
 ## Case 18: Network Support Engineer
 
-**Scanned CV, tilted and low quality.** Held-out case.
+**Scanned CV, tilted and low quality.** Held-out case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -703,7 +731,7 @@ CCNA certification is preferred.
 
 ## Case 19: Solar Installation Engineer
 
-**Custom job title.** Tuning case.
+**Custom job title.** Tuning case. Owner's rating: **Medium**.
 
 ### CV
 
@@ -744,7 +772,7 @@ MS Excel is preferred.
 
 ## Case 20: Management Trainee, Supply Chain
 
-**Custom job title.** Held-out case.
+**Custom job title.** Held-out case. Owner's rating: **Strong**.
 
 ### CV
 
