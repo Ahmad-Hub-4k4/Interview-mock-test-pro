@@ -5,7 +5,7 @@ import { RATINGS } from "./ratings";
 import { expectedValues, scoreFrom, type Case } from "./types";
 
 // What the runner saves for each run of a case. `score` is null if the app refused to give a score.
-export type Run = { id: number; run: number; models: string[]; seconds: number; error?: string; ai?: CompareAi; score?: ScoreResult | null };
+export type Run = { id: number; run: number; models: string[]; seconds: number; refused?: string[]; error?: string; ai?: CompareAi; score?: ScoreResult | null };
 
 const sameSkill = (a: string, b: string) => mainName(a) === mainName(b) || namesSkill(a, b) || namesSkill(b, a);
 const ratio = (a: number, b: number) => (b ? a / b : null);
