@@ -97,6 +97,47 @@ export function namesSkill(text: string, skill: string): boolean {
   });
 }
 
+// Forms of the same action word. Only real forms of one word, never another word with a similar meaning.
+const WORD_FORMS = [
+  "install installs installed installing installation installations",
+  "calculate calculates calculated calculating calculation calculations",
+  "design designs designed designing",
+  "develop develops developed developing development",
+  "manage manages managed managing management",
+  "test tests tested testing",
+  "maintain maintains maintained maintaining maintenance",
+  "repair repairs repaired repairing",
+  "inspect inspects inspected inspecting inspection inspections",
+  "analyse analyze analyses analyzes analysed analyzed analysing analyzing analysis",
+  "prepare prepares prepared preparing preparation",
+  "plan plans planned planning",
+  "configure configures configured configuring configuration",
+  "integrate integrates integrated integrating integration",
+  "deploy deploys deployed deploying deployment",
+  "automate automates automated automating automation",
+  "edit edits edited editing",
+  "write writes wrote written writing",
+  "translate translates translated translating translation",
+].map((forms) => forms.split(" "));
+
+// "Helped install rooftop solar panels at 15 houses" shows "Solar panel installation".
+// Only for names like "<thing> <action>". One-word skills must match exactly, so "React" is never found in "reacted".
+export function namesOtherForm(text: string, skill: string): boolean {
+  const words = skill.toLowerCase().split(/[\s-]+/).filter(Boolean);
+  const forms = WORD_FORMS.find((list) => list.includes(words.at(-1) ?? ""));
+  if (words.length < 2 || !forms) return false;
+
+  const thing = `${words.slice(0, -1).map(escapeRegex).join("[\\s-]+").replace(/s$/, "")}s?`;
+  const action = `(?:${forms.join("|")})`;
+  // The thing must end there: "managed a project team" does not show "project management".
+  const end = "(?=\\s*(?:$|[.,;:!?()]|(?:and|or|at|in|on|for|of|to|from|with|by|using|during|across)\\s))";
+  const actionFirst = `${action}(?:\\s+[\\p{L}\\p{N}-]+){0,2}\\s+${thing}${end}`; // at most 2 words between
+  const thingFirst = `${thing}\\s+(?:(?:was|were|is|are)\\s+)?${action}(?![\\p{L}\\p{N}])`;
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${actionFirst}|${thingFirst})`, "iu").test(text);
+}
+const NEGATIVE = /\b(not|never|without|didn't|couldn't|cannot|can't)\b/i;
+const showsSkill = (text: string, skill: string, line = text) => namesSkill(text, skill) || (namesOtherForm(text, skill) && !NEGATIVE.test(line));
+
 // "I plan to learn Docker" names Docker, but does not show it.
 const NOT_USED =
   /\b(plan(s|ning)? to|wants? to|would like to|hop(e|ing) to|will learn|(currently|started|am) learning|not used|never used|no experience|have not|haven't|not worked|no knowledge)\b/i;
@@ -130,7 +171,7 @@ function findProjectUse(req: AiRequirement, status: Status, cvText: string, deta
     if (!found) continue;
     const line = lineAround(text, found);
     if (!showsUse(line, [req.name, ...details.skills])) continue;
-    if (namesSkill(line, req.name)) return { value: 1, quote: line };
+    if (showsSkill(line, req.name)) return { value: 1, quote: line };
     if (status === "partly") return { value: 0.5, quote: line };
   }
   return null;
@@ -159,22 +200,21 @@ export function checkRequirement(req: AiRequirement, cvText: string, details: Cv
 
   const found = req.quote.length <= MAX_QUOTE ? findQuote(cvText, req.quote) : null;
   if (!found) return notFound("The suggested evidence is not in your CV, so it earns no points.");
-  if (NOT_USED.test(lineAround(cvText, found))) return notFound("Your CV says that you have not used this yet.");
+  const line = lineAround(cvText, found);
+  if (NOT_USED.test(line)) return notFound("Your CV says that you have not used this yet.");
 
   // A skill can be claimed in one place and denied in another.
-  const denied = cvText.split(BREAK).some((line) => NOT_USED.test(line.replace(/\s+/g, " ")) && namesSkill(line, req.name));
+  const denied = cvText.split(BREAK).some((line) => NOT_USED.test(line.replace(/\s+/g, " ")) && (namesSkill(line, req.name) || namesOtherForm(line, req.name)));
   if (denied) {
     const note = "Another line in your CV says that you have not used this yet.";
     return { ...base, status: "partly", quote: found.text, note, project: null };
   }
 
-  const named = namesSkill(found.text, req.name);
+  const named = showsSkill(found.text, req.name, line);
   const status = named && req.status === "met" ? "met" : "partly";
-  const note = !named
-    ? "Your CV shows something related, but this line does not name the skill."
-    : status === "met"
-      ? "Named in your CV."
-      : req.reason;
+  let note = req.reason;
+  if (!named) note = "Your CV shows something related, but this line does not name the skill.";
+  else if (status === "met") note = namesSkill(found.text, req.name) ? "Named in your CV." : "Your CV shows this in another form of the same words.";
   return { ...base, status, quote: found.text, note, project: findProjectUse(req, status, cvText, details) };
 }
 

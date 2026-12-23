@@ -1,6 +1,6 @@
 // The rules for evidence and points. No AI is used: the tests play the part of a good, wrong or cheating AI.
 import { describe, expect, it } from "vitest";
-import { checkRequirement, findQuote, keepProven, monthsWorked, namesSkill, scoreMatch, showsUse } from "@/lib/match-score";
+import { checkRequirement, findQuote, keepProven, monthsWorked, namesOtherForm, namesSkill, scoreMatch, showsUse } from "@/lib/match-score";
 import type { CompareAi, CvDetails } from "@/lib/schemas";
 import { CV_TEXT } from "./cv-files";
 import { mockCompare, mockDetails, mockRequirement as req } from "./mock-ai";
@@ -34,6 +34,54 @@ describe("namesSkill", () => {
     "%s does not name %s",
     (text, skill) => expect(namesSkill(text, skill)).toBe(false),
   );
+});
+
+describe("namesOtherForm: the same action word in another form", () => {
+  it.each([
+    ["Helped install rooftop solar panels at 15 houses.", "Solar panel installation"],
+    ["Installed solar panels.", "Solar panel installation"],
+    ["Installing solar panels for homes", "Solar panel installation"],
+    ["Solar panels were installed on time", "Solar panel installation"],
+    ["Installation of solar panels", "Solar panels installation"],
+    ["Managed inventory for two shops", "Inventory management"],
+    ["Analysed sales data in Excel", "Data analysis"],
+    ["Maintained office network", "Network maintenance"],
+  ])("%s shows %s", (text, skill) => expect(namesOtherForm(text, skill)).toBe(true));
+
+  it.each([
+    ["Fitted solar panels at 15 houses", "Solar panel installation"], // another word, only similar in meaning
+    ["Sold solar panels to 15 customers", "Solar panel installation"],
+    ["Installed water pumps at 15 houses", "Solar panel installation"],
+    ["Installed Windows and cleaned solar panels", "Solar panel installation"], // the action belongs to another thing
+    ["Installed Windows. Solar panels are my hobby", "Solar panel installation"],
+    ["Managed a project team", "Project management"],
+    ["Developed a business website", "Business development"],
+    ["Customers reacted well", "React"], // one-word skills need the exact name
+    ["Excelled in sports", "Excel"],
+    ["Expressed my ideas clearly", "Express"],
+    ["Opened a bank account", "Accounting"],
+  ])("%s does not show %s", (text, skill) => expect(namesOtherForm(text, skill)).toBe(false));
+});
+
+describe("another word form in the score", () => {
+  const solar = (quote: string, status: "met" | "partly" = "met") => req("Solar panel installation", { quote, status });
+  it("gives met with the CV's own words, and says why", () => {
+    const line = "Helped install rooftop solar panels at 15 houses";
+    expect(check(solar(line), line)).toMatchObject({ status: "met", quote: line, note: "Your CV shows this in another form of the same words." });
+  });
+  it("never raises the status that the AI gave", () => {
+    expect(check(solar("Installed solar panels", "partly"), "Installed solar panels").status).toBe("partly");
+  });
+  it("gives no full points when the CV denies it", () => {
+    expect(check(solar("install solar panels"), "I plan to install solar panels.").status).toBe("not_found");
+    expect(check(solar("install solar panels"), "I did not install solar panels.").status).toBe("partly");
+    expect(check(solar("Installed solar panels"), "Installed solar panels.\nI have not installed solar panels.").status).not.toBe("met");
+  });
+  it("counts a real project line", () => {
+    const line = "Installed solar panels on the roof of our college lab.";
+    const details = mockDetails({ projects: [{ title: "Lab", text: line }] });
+    expect(check({ ...solar(line), project_quote: line }, line, details).project).toEqual({ value: 1, quote: line });
+  });
 });
 
 describe("status of one requirement", () => {
