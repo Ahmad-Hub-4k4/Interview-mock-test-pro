@@ -37,7 +37,8 @@ vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
   if (response.ok) models.push(model);
   else {
     const body = await response.clone().json().catch(() => null);
-    refused.push(`${model} ${response.status}: ${String(body?.error?.message ?? "no reason given").slice(0, 400)}`);
+    const limit = /GenerateRequestsPer\w+/.exec(JSON.stringify(body))?.[0] ?? ""; // per minute or per day
+    refused.push(`${model} ${response.status} ${limit}: ${String(body?.error?.message ?? "no reason given").slice(0, 400)}`);
   }
   return response;
 });
