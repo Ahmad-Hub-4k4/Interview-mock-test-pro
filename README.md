@@ -50,6 +50,15 @@ streamlit run app.py
 
 Never commit your API key.
 
+### Test it
+
+The tests open every page and check the theme and API key status. They do not call Gemini.
+
+```bash
+pip install pytest
+pytest -q tests
+```
+
 ## CareerPulse (Next.js)
 
 A rebuild of the prototype as a full-stack web app, aimed at students in Pakistan.
@@ -72,4 +81,4 @@ Known bugs and untested areas are listed openly in `docs/BUG_AUDIT.md`. Setup st
 
 - Deploy CareerPulse and test it with students
 - Add password reset and full account deletion
-- Add automated checks on GitHub
+- Run the CareerPulse tests on GitHub too, not only the Streamlit ones

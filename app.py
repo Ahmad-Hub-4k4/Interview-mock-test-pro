@@ -1,4 +1,3 @@
-
 import streamlit as st
 import os
 import time
@@ -49,6 +48,14 @@ def get_client():
     return genai.Client(api_key=api_key)
 
 
+def has_api_key():
+    """True if a Gemini key is set. This does not check that the key is valid."""
+    if os.environ.get("GEMINI_API_KEY"):
+        return True
+    try:
+        return bool(st.secrets["GEMINI_API_KEY"])
+    except Exception:
+        return False
 
 
 MODEL_CANDIDATES = [
@@ -61,6 +68,14 @@ MODEL_CANDIDATES = [
 # =============== QUESTION GENERATION ===============
 def open_start_test():
     st.session_state.page = "Start Test"
+
+
+def save_theme():
+    # Streamlit drops a widget's own key when its page is not shown,
+    # so the choice is copied to a key that stays for the whole session.
+    st.session_state.theme = st.session_state.theme_choice
+
+
 def generate_question(role, difficulty, interview_type):
 
     prompt = f"""
@@ -190,7 +205,10 @@ with st.sidebar:
     st.markdown('<div class="sidebar-bottom">', unsafe_allow_html=True)
 
     st.markdown("**AI ENGINE**")
-    st.success("Gemini Connected")
+    if has_api_key():
+        st.success("Gemini key found")
+    else:
+        st.warning("Gemini key missing")
     st.caption("Interview Mock Test v1.0")
 
     st.markdown('</div>', unsafe_allow_html=True)
@@ -453,7 +471,7 @@ with top1:
 with top2:
     st.markdown(
         f"<div style='text-align:right;color:{MUTED};font-size:13px'>"
-        f"● Online</div>",
+        f"v1.0 prototype</div>",
         unsafe_allow_html=True
     )
 
@@ -489,11 +507,11 @@ if st.session_state.page == "Dashboard":
         </div>
         """, unsafe_allow_html=True)
 
-    st.button(
-        "Begin Test  →",
-        use_container_width=True,
-        on_click=open_start_test
-)
+        st.button(
+            "Begin Test  →",
+            use_container_width=True,
+            on_click=open_start_test
+        )
 
     with right:
         st.markdown('<div class="section-heading">Your Progress</div>',
@@ -560,7 +578,7 @@ if st.session_state.page == "Dashboard":
         "Practice a Category  →",
         use_container_width=True,
         on_click=open_start_test
-)
+    )
 
 
 # =============== START TEST ===============
@@ -716,7 +734,9 @@ elif st.session_state.page == "Settings":
     st.radio(
         "Select App Theme",
         ["Light", "Dark"],
-        key="theme",
+        index=["Light", "Dark"].index(st.session_state.theme),
+        key="theme_choice",
+        on_change=save_theme,
         horizontal=True
     )
 
