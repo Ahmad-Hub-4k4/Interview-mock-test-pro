@@ -4,7 +4,7 @@ AI tools that help students and job seekers prepare for interviews. The reposito
 
 | Version | Stack | Where | Status |
 |---|---|---|---|
-| Interview Mock Test Pro | Python, Streamlit, Google Gemini | `app.py` | Prototype |
+| Interview Mock Test Pro | Python, Streamlit, Google Gemini | `app.py` | Working app |
 | CareerPulse | Next.js, TypeScript, Supabase, Google Gemini | `web/`, added in [PR #1](https://github.com/Ahmad-Hub-4k4/Interview-mock-test-pro/pull/1) | In development, not deployed |
 
 ## Problem it solves
@@ -15,16 +15,24 @@ Students often apply for jobs without knowing how well their CV fits the role, a
 
 ### Features
 
-- Generates one interview question for a chosen role, difficulty and category (technical, HR or mixed)
-- Shows the skills being tested and a short hint
-- Reviews the written answer: score out of 10, strengths, mistakes, suggestions and a sample answer
-- Tries backup Gemini models if the first one fails
+- Pick a job role, level, question type and 3 or 5 questions
+- One question at a time, with the skills tested and a hint
+- Each answer gets a score out of 10, plus relevance, clarity and structure
+- Strengths, mistakes, tips, and your answer next to a better answer
+- Progress page with your average, best score and a chart
+- Tries a backup Gemini model if the first one is busy
 - Light and dark themes
 
-### Limitations
+Progress is kept until you refresh the page. There is no database.
 
-- Attempts are not saved after the session ends
-- The Past Attempts and Performance pages are placeholders
+### Files
+
+| File | What it does |
+|---|---|
+| `app.py` | The screens (Home, Practice, Progress, Settings) |
+| `interview_ai.py` | Talks to Gemini: makes questions and reviews answers |
+| `style.css` | The design |
+| `tests/test_app.py` | Tests that run without Gemini |
 
 ### Run it
 
@@ -47,6 +55,14 @@ Then start the app:
 ```bash
 streamlit run app.py
 ```
+
+Run the tests with `pip install pytest` and then `pytest -q tests`.
+
+### Put it online for free
+
+1. Sign in to [Streamlit Community Cloud](https://share.streamlit.io) with GitHub.
+2. Create an app from this repository, with `app.py` as the main file.
+3. In Advanced settings, paste `GEMINI_API_KEY = "your-key-here"` into Secrets.
 
 Never commit your API key.
 

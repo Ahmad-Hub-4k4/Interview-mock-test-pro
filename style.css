@@ -1,0 +1,59 @@
+/* Colours come from app.py (THEMES) as CSS variables, e.g. var(--primary). */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+html, body, [class*="css"] { font-family: Inter, sans-serif; }
+
+.stApp, [data-testid="stHeader"] { background: var(--bg); color: var(--text); }
+.block-container { max-width: 1100px; padding-top: 2rem; }
+h1, h2, h3, h4, p, label, li { color: var(--text); }
+
+/* Sidebar */
+section[data-testid="stSidebar"] { background: #0F1B3D; }
+section[data-testid="stSidebar"] * { color: #F1F5FF; }
+
+/* Big banner on the home page */
+.hero {
+    padding: 32px;
+    border-radius: 16px;
+    background: linear-gradient(120deg, var(--primary), #7C3AED);
+    margin-bottom: 24px;
+}
+.hero h1, .hero p { color: #FFFFFF; margin: 0; }
+.hero p { margin-top: 8px; font-size: 18px; opacity: 0.9; }
+
+/* Step cards */
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+.card-icon { font-size: 28px; }
+.card h3 { font-size: 17px; margin: 6px 0; }
+.card p { color: var(--muted); font-size: 14px; margin: 0; }
+
+/* Score boxes and forms */
+[data-testid="stMetric"], [data-testid="stForm"] {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+}
+
+/* Main buttons */
+.stButton > button[kind="primary"],
+.stFormSubmitButton > button[kind="primary"] {
+    background: var(--primary);
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+footer { visibility: hidden; }
+
+@media (max-width: 768px) {
+    .hero { padding: 20px; }
+    .hero h1 { font-size: 24px; }
+}
