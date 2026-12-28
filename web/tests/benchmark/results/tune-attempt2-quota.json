@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-23T19:03:06.011Z",
+  "labelsHash": "c989009a5d75cac73b9ddbc2b571867841c871e32229a9b552724e7dc235a95d",
+  "codeHash": "1e5eb0c9eae4ad0fb57b3a449ce4b803ba30561ec69fcdb8d7d593bb8e9597a2",
+  "metrics": {
+    "cases": 0,
+    "failed": [
+      1,
+      3,
+      4,
+      6,
+      7,
+      9,
+      10,
+      12,
+      14,
+      15,
+      17,
+      19
+    ],
+    "precision": null,
+    "recall": null,
+    "falseMatches": [],
+    "falseMatchRate": null,
+    "exactStatus": null,
+    "requirementRecall": null,
+    "requirementPrecision": null,
+    "extra": [],
+    "wrong": [],
+    "rejected": [],
+    "scores": [],
+    "averageError": null,
+    "largestError": null
+  },
+  "ratings": {
+    "pairs": 0,
+    "agreement": null,
+    "wrong": []
+  },
+  "weights": {},
+  "runs": [
+    {
+      "id": 1,
+      "run": 1,
+      "models": [],
+      "refused": [
+        "gemini-helium 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-helium, description: Gener"
+      ],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 1,
+      "run": 2,
+      "models": [],
+      "refused": [
+        "gemini-helium 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-helium, description: Gener"
+      ],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    },
+    {
+      "id": 1,
+      "run": 3,
+      "models": [],
+      "refused": [
+        "gemini-helium 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-helium, description: Gener"
+      ],
+      "seconds": 1,
+      "error": "The AI service has too many requests right now. Please try again in a few minutes."
+    }
+  ]
+}
