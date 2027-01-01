@@ -1,749 +1,373 @@
-import streamlit as st
+"""Interview Mock Test Pro: practise interview questions and get AI feedback.
+
+Run it with:  streamlit run app.py
+"""
 import os
-import time
-import re
-from google import genai
+from html import escape
+from pathlib import Path
+from textwrap import shorten
 
-# =============== PAGE CONFIG ===============
+import streamlit as st
 
-st.set_page_config(
-    page_title="Interview Mock Test",
-    page_icon="🎯",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+import art
+import interview_ai as ai
 
-# =============== SESSION STATE ===============
+st.set_page_config(page_title="Interview Mock Test Pro", page_icon=art.data_uri(art.logo()), layout="wide")
 
-defaults = {
-    "question": None,
-    "feedback": None,
-    "role": None,
-    "page": "Dashboard",
-    "theme": "Light",
-    "interview_type": "Technical",
-    "attempts": 0
+PAGES = ["Home", "Practice", "Progress", "Settings"]
+ROLES = ["Python Developer", "Web Developer", "Data Analyst", "AI Engineer", "Software Engineer"]
+LEVELS = ["Beginner", "Intermediate", "Advanced"]
+KINDS = ["Technical", "HR", "Mixed"]
+
+THEMES = {
+    "Light": {"bg": "#F1F3FB", "card": "#FFFFFF", "text": "#1B1B3A", "muted": "#5C6085",
+              "border": "#D5D9EC", "mint-tint": "#D5F2E7"},
+    "Dark": {"bg": "#15162E", "card": "#22244A", "text": "#F2F3FC", "muted": "#AEB2D3",
+             "border": "#3D4070", "mint-tint": "#1C4A48"},
 }
+BRAND = {"ink": art.INK, "wall": art.WALL, "floor": art.FLOOR, "marigold": art.MARIGOLD}
+FONTS = ("https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;600;700"
+         "&family=Gabarito:wght@700;800&display=swap")
 
-for key, value in defaults.items():
+
+# ---------- Memory for this browser session ----------
+# Everything resets when the page is refreshed. There is no database.
+
+DEFAULTS = {
+    "page": "Home",
+    "theme": "Light",
+    "pick_role": ROLES[0],
+    "pick_level": LEVELS[0],
+    "pick_kind": KINDS[0],
+    "pick_total": 3,
+    "setup": None,         # role, level, kind and number of questions
+    "questions": [],       # questions asked in this interview
+    "results": [],         # reviews for this interview
+    "history": [],         # every review since the app was opened
+    "show_review": False,  # True right after an answer is marked
+}
+for key, value in DEFAULTS.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
 
-# =============== GEMINI CONNECTION ===============
+# ---------- Small helpers ----------
 
-@st.cache_resource
-def get_client():
-    api_key = os.environ.get("GEMINI_API_KEY")
-
-    if not api_key:
+def get_api_key():
+    """Read the key from an environment variable or .streamlit/secrets.toml."""
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
         try:
-            api_key = st.secrets["GEMINI_API_KEY"]
+            key = st.secrets["GEMINI_API_KEY"]
         except Exception:
-            api_key = None
-
-    if not api_key:
-        raise ValueError("Gemini API key not found!")
-
-    return genai.Client(api_key=api_key)
+            key = None
+    return key
 
 
-def has_api_key():
-    """True if a Gemini key is set. This does not check that the key is valid."""
-    if os.environ.get("GEMINI_API_KEY"):
-        return True
-    try:
-        return bool(st.secrets["GEMINI_API_KEY"])
-    except Exception:
-        return False
+def average(results):
+    return round(sum(r["score"] for r in results) / len(results), 1)
 
 
-MODEL_CANDIDATES = [
-    "gemini-3.6-flash",
-    "gemini-3.5-flash",
-    "gemini-3.1-flash-lite"
-]
-
-
-# =============== QUESTION GENERATION ===============
-def open_start_test():
-    st.session_state.page = "Start Test"
+def go_to(page):
+    st.session_state.page = page
 
 
 def save_theme():
-    # Streamlit drops a widget's own key when its page is not shown,
-    # so the choice is copied to a key that stays for the whole session.
+    # A widget's own key is dropped when its page is hidden,
+    # so the choice is copied to a key that stays.
     st.session_state.theme = st.session_state.theme_choice
 
 
-def generate_question(role, difficulty, interview_type):
-
-    prompt = f"""
-    You are a professional interview expert.
-
-    Generate ONE interview question.
-
-    Job Role: {role}
-    Difficulty: {difficulty}
-    Interview Type: {interview_type}
-
-    Also provide:
-    1. Skills being tested
-    2. One short hint
-    """
-
-    client = get_client()
-
-    for model in MODEL_CANDIDATES:
-        try:
-            response = client.models.generate_content(
-                model=model,
-                contents=prompt
-            )
-            return response.text
-
-        except Exception as e:
-            print(f"{model} failed: {str(e)[:150]}")
-            time.sleep(2)
-
-    raise Exception("All Gemini models are currently unavailable.")
+def reset_session():
+    st.session_state.setup = None
+    st.session_state.questions = []
+    st.session_state.results = []
+    st.session_state.show_review = False
 
 
-# =============== ANSWER EVALUATION ===============
-
-def evaluate_answer(question, answer, role):
-
-    prompt = f"""
-    You are an expert interview evaluator.
-
-    Job Role: {role}
-
-    Interview Question:
-    {question}
-
-    Candidate Answer:
-    {answer}
-
-    Evaluate fairly.
-
-    Give the result in this format:
-
-    1. SCORE OUT OF 10
-    2. ANSWER QUALITY
-    3. STRENGTHS
-    4. MISTAKES AND MISSING POINTS
-    5. IMPROVEMENT SUGGESTIONS
-    6. BETTER SAMPLE ANSWER
-
-    Be professional, constructive and accurate.
-    Do not give high marks without justification.
-    """
-    client = get_client()
-    for model in MODEL_CANDIDATES:
-        try:
-            response = client.models.generate_content(
-                model=model,
-                contents=prompt
-            )
-            return response.text
-
-        except Exception as e:
-            print(f"{model} failed: {str(e)[:150]}")
-            time.sleep(2)
-
-    raise Exception("All Gemini models are currently unavailable.")
+def start_interview():
+    state = st.session_state
+    picked = {"role": state.pick_role, "level": state.pick_level,
+              "kind": state.pick_kind, "total": state.pick_total}
+    reset_session()
+    state.setup = picked
 
 
-# =============== THEME COLORS ===============
-
-if st.session_state.theme == "Light":
-    BG = "#F4F6FC"
-    CARD = "#FFFFFF"
-    TEXT = "#17213D"
-    MUTED = "#71809B"
-    BORDER = "#E3E9F5"
-    PRIMARY = "#2155E8"
-    SOFT = "#EDF2FF"
-else:
-    BG = "#10182B"
-    CARD = "#1A2740"
-    TEXT = "#F2F5FF"
-    MUTED = "#A9B6D0"
-    BORDER = "#30405D"
-    PRIMARY = "#527DFF"
-    SOFT = "#243452"
+def choose_role(role):
+    st.session_state.pick_role = role
+    go_to("Practice")
 
 
-# =============== SIDEBAR ===============
+def next_question():
+    st.session_state.show_review = False
 
-with st.sidebar:
 
-    st.markdown("""
-    <div class="brand">
-        <div class="brand-icon">🎙️</div>
-        <div class="brand-name">Interview<br>Mock Test</div>
-        <div class="brand-caption">AI Interview Platform</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown('<div class="nav-label">MAIN MENU</div>',
+def load_css(theme):
+    colours = "".join(f"--{name}: {value};" for name, value in {**BRAND, **THEMES[theme]}.items())
+    room = f"--room: url({art.data_uri(art.room(ROLES[0]))});"
+    css = (Path(__file__).parent / "style.css").read_text(encoding="utf-8")
+    st.markdown(f"<style>@import url('{FONTS}');\n:root {{{colours}{room}}}\n{css}</style>",
                 unsafe_allow_html=True)
 
-    st.radio(
-        "Navigation",
-        [
-            "Dashboard",
-            "Start Test",
-            "Past Attempts",
-            "Performance",
-            "Settings"
-        ],
-        key="page",
-        label_visibility="collapsed"
-    )
 
-    st.markdown('<div class="sidebar-bottom">', unsafe_allow_html=True)
-
-    st.markdown("**AI ENGINE**")
-    if has_api_key():
-        st.success("Gemini key found")
-    else:
-        st.warning("Gemini key missing")
-    st.caption("Interview Mock Test v1.0")
-
-    st.markdown('</div>', unsafe_allow_html=True)
+def verdict(score):
+    """The words, CSS class and colour that go with a score."""
+    if score >= 8:
+        return "Strong answer", "good", art.MINT
+    if score >= 5:
+        return "Getting there", "ok", art.MARIGOLD
+    return "Needs another go", "low", art.CORAL
 
 
-# =============== CUSTOM DESIGN ===============
-
-st.markdown(f"""
-<style>
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-html, body, [class*="css"] {{
-    font-family: Inter, sans-serif;
-}}
-
-.stApp,
-[data-testid="stAppViewContainer"] {{
-    background: {BG};
-    color: {TEXT};
-}}
-
-[data-testid="stHeader"] {{
-    background: {BG};
-}}
-
-.block-container {{
-    max-width: 1450px;
-    padding: 1.8rem 2rem 3rem 2rem;
-}}
-
-section[data-testid="stSidebar"] {{
-    background: #142344;
-    min-width: 235px;
-    border-right: none;
-}}
-
-section[data-testid="stSidebar"] * {{
-    color: #F3F6FF;
-}}
-
-section[data-testid="stSidebar"] [data-testid="stRadio"] label {{
-    background: transparent;
-    border-radius: 9px;
-    padding: 9px 10px;
-}}
-
-section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {{
-    background: #233D72;
-}}
-
-.brand {{
-    padding: 22px 5px 30px 5px;
-    text-align: center;
-}}
-
-.brand-icon {{
-    font-size: 38px;
-    background: #254B99;
-    width: 65px;
-    height: 65px;
-    border-radius: 50%;
-    margin: auto auto 14px auto;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}}
-
-.brand-name {{
-    font-size: 21px;
-    line-height: 1.25;
-    font-weight: 800;
-}}
-
-.brand-caption {{
-    font-size: 11px;
-    color: #AFC2E8;
-    margin-top: 9px;
-}}
-
-.nav-label {{
-    color: #91A8D2;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    margin: 10px 0 12px 5px;
-}}
-
-.sidebar-bottom {{
-    margin-top: 35px;
-    padding: 15px 5px;
-}}
-
-h1, h2, h3, h4, p, label {{
-    color: {TEXT};
-}}
-
-.stMarkdown p {{
-    color: {TEXT};
-}}
-
-.stCaption, [data-testid="stCaptionContainer"] {{
-    color: {MUTED} !important;
-}}
-
-.dashboard-banner {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 15px;
-    padding: 25px 30px;
-    border: 1px solid #DCE5FF;
-    border-radius: 15px;
-    background: linear-gradient(110deg, #DDE8FF, #F2F5FF);
-    color: #17213D;
-    margin-bottom: 22px;
-    min-height: 145px;
-}}
-
-.banner-title {{
-    font-size: 27px;
-    font-weight: 800;
-    color: #17213D;
-}}
-
-.banner-sub {{
-    font-size: 13px;
-    color: #526484;
-    margin-top: 8px;
-}}
-
-.banner-art {{
-    font-size: 65px;
-    padding: 5px 20px;
-}}
-
-.section-heading {{
-    font-size: 19px;
-    font-weight: 800;
-    color: {TEXT};
-    margin: 8px 0 15px 0;
-}}
-
-.app-card {{
-    background: {CARD};
-    border: 1px solid {BORDER};
-    border-radius: 14px;
-    padding: 20px;
-    margin-bottom: 18px;
-    min-height: 150px;
-}}
-
-.app-card h3 {{
-    font-size: 17px;
-    margin: 0 0 10px 0;
-}}
-
-.app-card p {{
-    font-size: 13px;
-    color: {MUTED};
-}}
-
-.big-icon {{
-    font-size: 36px;
-    margin-bottom: 8px;
-}}
-
-.category {{
-    text-align: center;
-    background: {SOFT};
-    border: 1px solid {BORDER};
-    border-radius: 11px;
-    padding: 13px 5px;
-    min-height: 95px;
-}}
-
-.category-icon {{
-    font-size: 26px;
-}}
-
-.category-name {{
-    font-size: 12px;
-    font-weight: 700;
-    color: {TEXT};
-    margin-top: 8px;
-}}
-
-.stButton > button,
-.stFormSubmitButton > button {{
-    background: {PRIMARY};
-    color: white;
-    border: none;
-    border-radius: 9px;
-    min-height: 43px;
-    font-weight: 700;
-}}
-
-.stButton > button:hover,
-.stFormSubmitButton > button:hover {{
-    background: #1745C7;
-    color: white;
-    border: none;
-}}
-
-.stTextArea textarea {{
-    background: {CARD};
-    color: {TEXT};
-    border: 1px solid {BORDER};
-    border-radius: 10px;
-}}
-
-[data-testid="stForm"] {{
-    background: {CARD};
-    border: 1px solid {BORDER};
-    border-radius: 14px;
-    padding: 20px;
-}}
-
-[data-testid="stMetric"] {{
-    background: {CARD};
-    border: 1px solid {BORDER};
-    border-radius: 12px;
-    padding: 15px;
-}}
-
-hr {{
-    border-color: {BORDER};
-}}
-
-footer {{
-    visibility: hidden;
-}}
-
-@media(max-width: 768px) {{
-    .block-container {{
-        padding: 1rem;
-    }}
-    .dashboard-banner {{
-        padding: 18px;
-    }}
-    .banner-title {{
-        font-size: 21px;
-    }}
-    .banner-art {{
-        font-size: 40px;
-    }}
-}}
-
-</style>
-""", unsafe_allow_html=True)
+def pips(score):
+    return '<div class="pips">' + "".join(
+        f'<i class="{"on" if i < score else ""}"></i>' for i in range(10)) + "</div>"
 
 
-# =============== TOP HEADER ===============
-
-top1, top2 = st.columns([5, 1])
-
-with top1:
-    st.caption("INTERVIEW MOCK TEST / YOUR WORKSPACE")
-
-with top2:
-    st.markdown(
-        f"<div style='text-align:right;color:{MUTED};font-size:13px'>"
-        f"v1.0 prototype</div>",
-        unsafe_allow_html=True
-    )
+def score_lines(results):
+    rows = "".join(
+        f'<div class="line" style="--c:{verdict(r["score"])[2]}"><span class="no">{i}</span>'
+        f'<span>{escape(r["question"].replace("`", ""))}</span>{pips(r["score"])}<strong>{r["score"]}/10</strong></div>'
+        for i, r in enumerate(results, start=1))
+    st.html(f'<div class="lines">{rows}</div>')
 
 
-# =============== DASHBOARD ===============
+def notes(title, colour, items, empty):
+    lines = "".join(f"<li>{escape(item)}</li>" for item in items or [empty])
+    return f'<h3 style="--c:{colour}">{title}</h3><ul>{lines}</ul>'
 
-if st.session_state.page == "Dashboard":
 
-    st.markdown("""
-    <div class="dashboard-banner">
-        <div>
-            <div class="banner-title">Welcome to Interview Pro! 👋</div>
-            <div class="banner-sub">
-                Sharpen your interview skills with AI-powered mock interviews.
-            </div>
-        </div>
-        <div class="banner-art">🎯</div>
-    </div>
-    """, unsafe_allow_html=True)
+# ---------- Pages ----------
 
-    left, right = st.columns([1.15, 1])
+EXAMPLE = """
+<h2 class="title">Every answer comes back marked</h2>
+<p class="lead">An example of what the interviewer looks for.</p>
+<div class="marked">
+  <div class="sheet"><b>Tell me about a time you fixed a difficult bug.</b>
+    <p>Our checkout page was failing for some customers. <mark class="good">I compared the failed
+    orders and saw they all had an empty postcode.</mark> <mark class="fix">We fixed it</mark> and
+    added a test, and <mark class="tip">things got a lot better after that.</mark></p></div>
+  <ol>
+    <li><span class="n good">1</span><span><strong>Strength.</strong> Shows how you found the cause, not only the fix.</span></li>
+    <li><span class="n fix">2</span><span><strong>Mistake.</strong> Who is "we"? Say what you did yourself.</span></li>
+    <li><span class="n tip">3</span><span><strong>Tip.</strong> End with a number, such as how many orders failed afterwards.</span></li>
+  </ol>
+</div>
+"""
 
-    with left:
-        st.markdown('<div class="section-heading">Start a Mock Interview</div>',
-                    unsafe_allow_html=True)
 
-        st.markdown("""
-        <div class="app-card">
-            <div class="big-icon">💻 👨‍💼</div>
-            <h3>Practice with AI</h3>
-            <p>Answer real interview-style questions and receive
-            instant feedback from Gemini AI.</p>
-        </div>
-        """, unsafe_allow_html=True)
+def home_page():
+    in_progress = st.session_state.setup is not None
+    with st.container(key="hero"):
+        st.html('<h1>Take a seat. Let’s practise.</h1>'
+                '<p class="say">Answer interview questions for the job you want, '
+                "then see your score and a stronger answer.</p>")
+        st.button("Continue interview" if in_progress else "Start an interview",
+                  type="primary", on_click=go_to, args=("Practice",))
 
-        st.button(
-            "Begin Test  →",
-            use_container_width=True,
-            on_click=open_start_test
-        )
+    if not in_progress:
+        st.html('<h2 class="title">Which chair is yours?</h2>'
+                '<p class="lead">Pick a job and we’ll set up the room.</p>')
+        with st.container(key="seats"):
+            for column, role in zip(st.columns(len(ROLES)), ROLES):
+                with column:
+                    st.html(f'<div class="seat">{art.img(art.chair(role))}</div>')
+                    st.button(role, on_click=choose_role, args=(role,))
 
+    st.html(EXAMPLE)
+
+
+def setup_page():
+    st.html('<h1 class="title">Set up the room</h1>'
+            '<p class="lead">Choose the interview you want to practise.</p>')
+    if not get_api_key():
+        st.warning("Gemini key missing. Add it first: the Settings page shows how.")
+    left, right = st.columns([1.15, 1], gap="large")
+    with left, st.container(key="choices"):
+        role = st.radio("Job role", ROLES, key="pick_role", horizontal=True)
+        level = st.radio("Level", LEVELS, key="pick_level", horizontal=True)
+        kind = st.radio("Question type", KINDS, key="pick_kind", horizontal=True)
+        total = st.radio("How many questions", [3, 5], key="pick_total", horizontal=True)
+        st.button("Start interview", type="primary", on_click=start_interview)
     with right:
-        st.markdown('<div class="section-heading">Your Progress</div>',
-                    unsafe_allow_html=True)
+        st.html(f'<div class="preview">{art.img(art.room(role), alt="Two chairs at a table")}'
+                f"<p>{role}, {level.lower()} level, {total} {kind if kind == 'HR' else kind.lower()} questions</p></div>")
 
-        if st.session_state.attempts:
-            st.metric("Tests Attempted", st.session_state.attempts)
-            st.success("Your interview practice is underway.")
-        else:
-            st.markdown("""
-            <div class="app-card">
-                <div class="big-icon">📈</div>
-                <h3>Your progress starts here</h3>
-                <p>No completed attempts yet. Complete your first
-                interview to begin tracking progress.</p>
-            </div>
-            """, unsafe_allow_html=True)
 
-    st.markdown('<div class="section-heading">Recent Attempts</div>',
-                unsafe_allow_html=True)
+def show_review(review, name="now"):
+    """The score on top, then both answers next to the interviewer's notes."""
+    words, css_class, _ = verdict(review["score"])
+    meters = "".join(
+        f'<div class="meter"><span>{part.title()}</span>{pips(review[part])}<span>{review[part]}</span></div>'
+        for part in ("relevance", "clarity", "structure"))
+    st.html(f'<div class="verdict {css_class}"><div class="big">{review["score"]}<small>/10</small></div>'
+            f'<div class="word">{words}</div><div>{meters}</div></div>')
 
-    if st.session_state.feedback:
-        st.markdown(f"""
-        <div class="app-card">
-            <h3>Latest Interview</h3>
-            <p>Role: {st.session_state.role}</p>
-            <p>AI evaluation completed in this session.</p>
-        </div>
-        """, unsafe_allow_html=True)
+    left, right = st.columns([1.7, 1], gap="large")
+    with left:
+        with st.container(key=f"given-{name}"):
+            st.html("<h3>Your answer</h3>")
+            st.write(review["answer"])
+        with st.container(key=f"better-{name}"):
+            st.html("<h3>A stronger answer</h3>")
+            st.write(review["better_answer"])
+    with right:
+        st.html('<div class="notes">'
+                + notes("Strengths", art.MINT, review["strengths"], "Nothing stood out yet.")
+                + notes("Mistakes", art.CORAL, review["mistakes"], "No big mistakes.")
+                + notes("Tips", art.MARIGOLD, review["tips"], "No tips this time.") + "</div>")
+
+
+def summary():
+    results = st.session_state.results
+    score = average(results)
+    st.html(f'<div class="verdict {verdict(score)[1]}"><div class="big">{score}<small>/10</small></div>'
+            f'<div class="word">Interview complete</div>'
+            f"<div>This is your average for {len(results)} answers. "
+            "Open Progress to read the notes again.</div></div>")
+    score_lines(results)
+    st.button("New interview", type="primary", on_click=reset_session)
+
+
+def practice_page():
+    setup = st.session_state.setup
+    if setup is None:
+        setup_page()
+        return
+
+    questions = st.session_state.questions
+    results = st.session_state.results
+    done, total = len(results), setup["total"]
+
+    if st.session_state.show_review:
+        heading = f"Question {done}, marked"
+    elif done == total:
+        heading = "That’s the interview"
     else:
-        st.markdown(f"""
-        <div class="app-card">
-            <p>No interview attempts yet.</p>
-            <p style="color:{MUTED}">
-            Your completed sessions will appear here in a future update.
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
+        heading = f"Question {done + 1} of {total}"
+    chairs = art.img(art.waiting_row(setup["role"], done, total), alt=f"{done} of {total} answered")
+    st.html(f'<div class="row"><div><h1>{heading}</h1><p>{setup["role"]}, {setup["level"].lower()} level</p>'
+            f"</div>{chairs}</div>")
 
-    st.markdown('<div class="section-heading">Popular Categories</div>',
-                unsafe_allow_html=True)
+    # 1. Show the review of the answer that was just marked.
+    if st.session_state.show_review:
+        show_review(results[-1])
+        label = "Next question" if done < total else "See result"
+        st.button(label, type="primary", on_click=next_question)
+        return
 
-    categories = st.columns(4)
+    # 2. All questions answered: show the summary.
+    if done == total:
+        summary()
+        return
 
-    category_data = [
-        ("💻", "Technical"),
-        ("👥", "HR"),
-        ("💼", "Mixed"),
-        ("✨", "More")
-    ]
-
-    for col, (emoji, name) in zip(categories, category_data):
-        with col:
-            st.markdown(f"""
-            <div class="category">
-                <div class="category-icon">{emoji}</div>
-                <div class="category-name">{name}</div>
-            </div>
-            """, unsafe_allow_html=True)
-
-    st.write("")
-
-    st.button(
-        "Practice a Category  →",
-        use_container_width=True,
-        on_click=open_start_test
-    )
-
-
-# =============== START TEST ===============
-
-elif st.session_state.page == "Start Test":
-
-    st.markdown("""
-    <div class="dashboard-banner">
-        <div>
-            <div class="banner-title">Start Your Interview 🚀</div>
-            <div class="banner-sub">
-                Configure your interview and meet your AI interviewer.
-            </div>
-        </div>
-        <div class="banner-art">🎙️</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown('<div class="section-heading">Interview Setup</div>',
-                unsafe_allow_html=True)
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        role = st.selectbox(
-            "Select Job Role",
-            [
-                "Python Developer",
-                "Web Developer",
-                "Data Analyst",
-                "AI Engineer",
-                "Software Engineer"
-            ]
-        )
-
-        difficulty = st.selectbox(
-            "Select Difficulty",
-            ["Beginner", "Intermediate", "Advanced"]
-        )
-
-    with col2:
-        interview_type = st.selectbox(
-            "Interview Category",
-            ["Technical", "HR", "Mixed"],
-            key="interview_type"
-        )
-
-        st.info("Choose the settings for your practice session.")
-
-    if st.button("Generate Interview Question  →",
-                 use_container_width=True):
-
-        with st.spinner("Gemini is preparing your question..."):
-
+    # 3. Get the next question from Gemini if it is not there yet.
+    if len(questions) == done:
+        with st.spinner("Preparing your question..."):
             try:
-                question = generate_question(
-                    role, difficulty, interview_type
-                )
+                asked = [q["question"] for q in questions]
+                questions.append(ai.new_question(
+                    get_api_key(), setup["role"], setup["level"], setup["kind"], asked))
+            except Exception as error:
+                st.error(str(error))
+                st.button("Try again")
+                return
 
-                st.session_state.question = question
-                st.session_state.role = role
-                st.session_state.feedback = None
-                st.session_state.pop("answer_text", None)
+    # 4. The interviewer asks from the right, the candidate answers from the left.
+    question = questions[-1]
+    bubble, seat = st.columns([6, 1], vertical_alignment="bottom")
+    with bubble, st.container(key="question"):
+        st.markdown(f"### {question['question']}")
+        if question["skills"]:
+            st.markdown("Looking for: " + ", ".join(question["skills"]))
+        if question["hint"]:
+            with st.expander("Give me a hint"):
+                st.write(question["hint"])
+    seat.html(art.img(art.interviewer(), "speaker"))
 
-            except Exception as e:
-                st.error(f"Error: {e}")
+    seat, bubble = st.columns([1, 6], vertical_alignment="bottom")
+    seat.html(art.img(art.chair(setup["role"]), "speaker"))
+    with bubble, st.container(key="reply"), st.form(f"answer_{done}"):
+        answer = st.text_area("Your answer", height=190, max_chars=ai.MAX_ANSWER,
+                              placeholder="Answer as if they were sitting in front of you.")
+        if setup["kind"] != "Technical":
+            st.caption("Try STAR: Situation, Task, Action, Result.")
+        submitted = st.form_submit_button("Submit answer", type="primary")
 
-    if st.session_state.question:
-
-        st.divider()
-        st.markdown('<div class="section-heading">Your Question</div>',
-                    unsafe_allow_html=True)
-
-        with st.container(border=True):
-            st.markdown(st.session_state.question)
-
-        st.markdown('<div class="section-heading">Your Answer</div>',
-                    unsafe_allow_html=True)
-
-        with st.form("answer_form"):
-
-            answer = st.text_area(
-                "Write your answer",
-                height=180,
-                placeholder="Type your answer here...",
-                key="answer_text"
-            )
-
-            submit = st.form_submit_button(
-                "Submit Answer for Evaluation",
-                use_container_width=True
-            )
-
-        if submit:
-
-            if not answer.strip():
-                st.warning("Please write your answer first.")
-
-            else:
-                with st.spinner("Gemini is evaluating your answer..."):
-
-                    try:
-                        feedback = evaluate_answer(
-                            st.session_state.question,
-                            answer,
-                            st.session_state.role
-                        )
-
-                        st.session_state.feedback = feedback
-                        st.session_state.attempts += 1
-
-                    except Exception as e:
-                        st.error(f"Evaluation Error: {e}")
-
-    if st.session_state.feedback:
-        st.divider()
-        st.markdown('<div class="section-heading">AI Evaluation Report</div>',
-                    unsafe_allow_html=True)
-
-        with st.container(border=True):
-            st.markdown(st.session_state.feedback)
+    if submitted:
+        if not answer.strip():
+            st.warning("Please write your answer first.")
+            return
+        with st.spinner("Checking your answer..."):
+            try:
+                review = ai.review_answer(get_api_key(), setup["role"],
+                                          question["question"], answer)
+            except Exception as error:
+                st.error(str(error))
+                return
+        review.update(question=question["question"], answer=answer, role=setup["role"])
+        results.append(review)
+        st.session_state.history.append(review)
+        st.session_state.show_review = True
+        st.rerun()
 
 
-# =============== PAST ATTEMPTS ===============
+def progress_page():
+    history = st.session_state.history
+    if not history:
+        with st.container(key="empty"):
+            st.html(f'<div class="empty">{art.img(art.chair(ROLES[0]))}'
+                    '<h1 class="title">This chair is still empty</h1>'
+                    '<p class="lead">Your scores show up here after your first answer.</p></div>')
+            st.button("Start an interview", type="primary", on_click=go_to, args=("Practice",))
+        return
 
-elif st.session_state.page == "Past Attempts":
+    count = f"{len(history)} answer{'s' if len(history) > 1 else ''}"
+    st.html(f'<h1 class="title">{count}, averaging {average(history)}/10</h1>'
+            f'<p class="lead">Your best so far is {max(r["score"] for r in history)}/10. '
+            "Scores are kept until you refresh the page.</p>")
+    bars = "".join(f'<div style="--c:{verdict(r["score"])[2]};height:{r["score"] * 10}%">{r["score"]}</div>'
+                   for r in history[-12:])
+    st.html(f'<div class="bars">{bars}</div>')
 
-    st.title("Past Attempts")
-    st.info(
-        "Interview history will be added in a future update. "
-        "Currently, sessions are not permanently stored."
-    )
-
-
-# =============== PERFORMANCE ===============
-
-elif st.session_state.page == "Performance":
-
-    st.title("Performance")
-    st.info(
-        "Performance charts, average scores and progress tracking "
-        "will be added in a future update."
-    )
+    for number, review in reversed(list(enumerate(history, start=1))):
+        question = shorten(review["question"], width=90, placeholder="…")
+        with st.expander(f"{number}. {review['score']}/10 · {question}"):
+            show_review(review, name=str(number))
 
 
-# =============== SETTINGS ===============
-
-elif st.session_state.page == "Settings":
-
-    st.title("Settings")
-    st.subheader("Appearance")
-
+def settings_page():
+    st.html('<h1 class="title">Settings</h1>')
     st.radio(
-        "Select App Theme",
+        "Theme",
         ["Light", "Dark"],
         index=["Light", "Dark"].index(st.session_state.theme),
         key="theme_choice",
         on_change=save_theme,
-        horizontal=True
+        horizontal=True,
     )
+    st.html('<h2 class="title">Gemini key</h2>')
+    if get_api_key():
+        st.success("Gemini key found")
+    else:
+        st.warning("Gemini key missing")
+    st.write("Put `GEMINI_API_KEY` in `.streamlit/secrets.toml`. Never put it in the code.")
 
-    st.caption("Your selected theme will apply to the interface.")
 
+# ---------- Layout ----------
 
-# =============== FOOTER ===============
+load_css(st.session_state.theme)
 
-st.divider()
-st.caption("Interview Mock Test | Powered by Google Gemini AI")
+with st.container(key="topbar"):
+    brand, menu = st.columns([1, 1.2])
+    second = art.WALL if st.session_state.theme == "Light" else "#7C8AFF"
+    brand.html(f'<div class="brand">{art.img(art.logo(second))}<span>Interview Mock Test</span></div>')
+    menu.radio("Menu", PAGES, key="page", horizontal=True, label_visibility="collapsed")
+
+PAGE_FUNCTIONS = {
+    "Home": home_page,
+    "Practice": practice_page,
+    "Progress": progress_page,
+    "Settings": settings_page,
+}
+PAGE_FUNCTIONS[st.session_state.page]()
