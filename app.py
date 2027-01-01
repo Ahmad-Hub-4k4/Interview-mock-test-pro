@@ -288,7 +288,7 @@ def practice_page():
     seat, bubble = st.columns([1, 6], vertical_alignment="bottom")
     seat.html(art.img(art.chair(setup["role"]), "speaker"))
     with bubble, st.container(key="reply"), st.form(f"answer_{done}"):
-        answer = st.text_area("Your answer", height=190,
+        answer = st.text_area("Your answer", height=190, max_chars=ai.MAX_ANSWER,
                               placeholder="Answer as if they were sitting in front of you.")
         if setup["kind"] != "Technical":
             st.caption("Try STAR: Situation, Task, Action, Result.")

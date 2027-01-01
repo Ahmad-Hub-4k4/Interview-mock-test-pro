@@ -134,6 +134,8 @@ def test_to_score_handles_odd_values():
     assert ai.to_score("7/10") == 7
     assert ai.to_score(12) == 10
     assert ai.to_score(None) == 0
+    assert ai.to_score(float("inf")) == 0
+    assert ai.to_score(float("nan")) == 0
 
 
 def test_review_answer_cleans_the_reply(monkeypatch):
@@ -146,9 +148,16 @@ def test_review_answer_cleans_the_reply(monkeypatch):
     assert review["mistakes"] == []
 
 
+def test_long_answers_are_cut_before_they_are_sent(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ai, "ask_gemini", lambda prompt, key: sent.append(prompt) or '{"score": 5}')
+    ai.review_answer("key", "Python Developer", "Q", "§" * 9000)
+    assert sent[0].count("§") == ai.MAX_ANSWER
+
+
 def test_wrong_key_gives_clear_error(monkeypatch):
     class Client:
-        def __init__(self, api_key):
+        def __init__(self, api_key, http_options):
             self.models = self
 
         def generate_content(self, **kwargs):
