@@ -28,6 +28,8 @@ def ask_gemini(prompt, api_key):
             return response.text
         except Exception as error:
             print(f"{model} failed: {str(error)[:150]}")
+            if "API key not valid" in str(error):
+                raise RuntimeError("Gemini did not accept the API key. Check GEMINI_API_KEY.") from error
             time.sleep(1)
 
     raise RuntimeError("Gemini is busy right now. Please try again in a minute.")

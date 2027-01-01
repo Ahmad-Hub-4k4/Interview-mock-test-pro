@@ -16,6 +16,7 @@ Students often apply for jobs without knowing how well their CV fits the role, a
 ### Features
 
 - Pick a job role, level, question type and 3 or 5 questions
+- Every job role has its own chair, and a row of chairs shows how far you are
 - One question at a time, with the skills tested and a hint
 - Each answer gets a score out of 10, plus relevance, clarity and structure
 - Strengths, mistakes, tips, and your answer next to a better answer
@@ -31,7 +32,9 @@ Progress is kept until you refresh the page. There is no database.
 |---|---|
 | `app.py` | The screens (Home, Practice, Progress, Settings) |
 | `interview_ai.py` | Talks to Gemini: makes questions and reviews answers |
+| `art.py` | The drawings: chairs, the interview room and the logo |
 | `style.css` | The design |
+| `.streamlit/config.toml` | Base colours and a hidden Streamlit toolbar |
 | `tests/test_app.py` | Tests that run without Gemini |
 
 ### Run it
